@@ -40,7 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     let store = PlayerStore()
     let bannerSettings = BannerSettings()
-    var bannerController: BannerController!
+    /// Created lazily so the widget's context menu (rendered before launch
+    /// finishes) can reference it without force-unwrapping nil.
+    private(set) lazy var bannerController = BannerController(store: store, settings: bannerSettings)
 
     private var panel: LyricBarPanel!
     private var welcomeWindow: NSWindow?
@@ -78,7 +80,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setUpPanel()
         store.start()
 
-        bannerController = BannerController(store: store, settings: bannerSettings)
         bannerController.start()
 
         // LyricBar's widget lives behind every window, so a silent launch looks

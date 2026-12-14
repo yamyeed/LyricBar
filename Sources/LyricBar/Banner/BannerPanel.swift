@@ -15,6 +15,9 @@
 //  than five seconds of pause fades the banner out; music (or a line)
 //  brings it back instantly. A faded-out banner never intercepts clicks.
 //
+//  Every accessor is nil-safe: the widget's context menu may call into the
+//  controller before start() has built the panel.
+//
 
 import AppKit
 import Combine
@@ -35,7 +38,7 @@ final class BannerController: ObservableObject {
 
     private let store: PlayerStore
     private let settings: BannerSettings
-    private var panel: BannerPanel!
+    private var panel: BannerPanel?
     private var timer: Timer?
     private var pausedSince: Date?
     private var fadeVisible = false
@@ -48,8 +51,9 @@ final class BannerController: ObservableObject {
     // MARK: - Lifecycle
 
     func start() {
+        guard panel == nil else { return }
         let initial = NSRect(x: 0, y: 0, width: Self.defaultWidth, height: Self.doubleHeight)
-        panel = BannerPanel(
+        let panel = BannerPanel(
             contentRect: initial,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -70,6 +74,7 @@ final class BannerController: ObservableObject {
         host.frame = initial
         panel.contentView = host
 
+        self.panel = panel
         applyLayoutSize(animate: false)
 
         let visibleSomewhere = NSScreen.screens.contains { $0.visibleFrame.intersects(panel.frame) }
@@ -86,23 +91,27 @@ final class BannerController: ObservableObject {
     }
 
     func show() {
-        panel.orderFrontRegardless()
+        panel?.orderFrontRegardless()
     }
 
     func hide() {
-        panel.orderOut(nil)
+        panel?.orderOut(nil)
     }
 
     func toggle() {
+        guard let panel else {
+            start()
+            return
+        }
         if panel.isVisible { hide() } else { show() }
     }
 
-    var isVisible: Bool { panel.isVisible }
+    var isVisible: Bool { panel?.isVisible ?? false }
 
     // MARK: - Sizing
 
     func applyLayoutSize(animate: Bool) {
-        guard panel != nil else { return }
+        guard let panel else { return }
         let height = settings.layout == .double ? Self.doubleHeight : Self.singleHeight
         var frame = panel.frame
         let top = frame.maxY
@@ -112,7 +121,7 @@ final class BannerController: ObservableObject {
     }
 
     private func placeDefault() {
-        guard let screen = panel.screen ?? NSScreen.main else { return }
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
         let size = panel.frame.size
         panel.setFrameOrigin(NSPoint(x: visible.midX - size.width / 2, y: visible.minY + 64))
@@ -121,12 +130,13 @@ final class BannerController: ObservableObject {
     // MARK: - Hover & click-through
 
     private func tick() {
-        guard panel.isVisible else { return }
+        guard let panel, panel.isVisible else { return }
         updateHover()
         syncVisibility()
     }
 
     private func updateHover() {
+        guard let panel else { return }
         let inside = panel.frame.contains(NSEvent.mouseLocation)
         if inside != hovering {
             hovering = inside
@@ -138,6 +148,7 @@ final class BannerController: ObservableObject {
     /// them (so the unlock pill is clickable). Faded-out banners never
     /// intercept clicks, even when unlocked.
     func applyLock() {
+        guard let panel else { return }
         panel.ignoresMouseEvents = !fadeVisible || (settings.locked && !hovering)
         panel.isMovableByWindowBackground = !settings.locked && fadeVisible
     }
@@ -169,7 +180,7 @@ final class BannerController: ObservableObject {
     }
 
     private func setFade(visible: Bool) {
-        guard visible != fadeVisible else { return }
+        guard let panel, visible != fadeVisible else { return }
         fadeVisible = visible
         NSAnimationContext.runAnimationGroup { context in
             context.duration = visible ? 0.25 : 0.8
