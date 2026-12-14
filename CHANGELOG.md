@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3 — 2026-12-14
+
+- No longer registers itself as a login item on first run; previous
+  builds' registration is removed on update (launch is opt-in now).
+- Optional **hidden launch-at-login**: invisible until Music starts, then
+  the widget and banner appear (widget menu toggle).
+- **Follows the Music app lifecycle**: LyricBar quits ~3 s after Music
+  quits (widget menu toggle, on by default).
+
 ## 0.1.2 — 2026-12-14
 
 - **M4 — word-level karaoke**: lyrics now come from the AMLL TTML database

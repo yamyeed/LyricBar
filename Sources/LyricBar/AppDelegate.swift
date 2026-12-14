@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private(set) lazy var expandedController = ExpandedPanelController(store: store)
 
     private var panel: LyricBarPanel!
+    /// True while a login-item launch is waiting for Music to start.
+    private var dormant = false
     private var welcomeWindow: NSWindow?
     private var revealWork: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
@@ -87,19 +89,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // like nothing happened. Greet the user the first time (and after,
         // unless they opt out) — but never when macOS launches us at login.
         let defaults = UserDefaults.standard
-        let firstRun = defaults.object(forKey: "didShowWelcome") == nil
-        if firstRun || (defaults.bool(forKey: "showWelcomeAtLaunch") && !launchedAtLogin) {
-            defaults.set(true, forKey: "didShowWelcome")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                self?.showWelcome()
+
+        // Migration: builds before 0.1.3 registered the login item on first
+        // run — undo that (launch is opt-in now, and hidden until Music
+        // starts).
+        if defaults.bool(forKey: "didSetupLoginItem") {
+            try? SMAppService.mainApp.unregister()
+            defaults.set(false, forKey: "didSetupLoginItem")
+        }
+
+        // Login-item launches stay invisible until Music actually starts —
+        // a reboot should never pop windows the user didn't ask for.
+        dormant = launchedAtLogin && store.availability == .musicNotRunning
+        if dormant {
+            panel.orderOut(nil)
+        } else {
+            let firstRun = defaults.object(forKey: "didShowWelcome") == nil
+            if firstRun || (defaults.bool(forKey: "showWelcomeAtLaunch") && !launchedAtLogin) {
+                defaults.set(true, forKey: "didShowWelcome")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                    self?.showWelcome()
+                }
             }
         }
 
-        // First run: register as a login item, so the widget is simply
-        // *there* after every reboot, like a native desktop widget.
-        if UserDefaults.standard.object(forKey: "didSetupLoginItem") == nil {
-            UserDefaults.standard.set(true, forKey: "didSetupLoginItem")
-            try? SMAppService.mainApp.register()
+        // Wake up when Music becomes usable (covers both "Music launched
+        // after us" and "Music was already running when the first poll
+        // returned").
+        store.$availability
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] availability in
+                guard let self, self.dormant, availability != .musicNotRunning else { return }
+                self.dormant = false
+                self.panel.orderFrontRegardless()
+            }
+            .store(in: &cancellables)
+        store.onMusicLaunched = { [weak self] in
+            guard let self, self.dormant else { return }
+            self.dormant = false
+            self.panel.orderFrontRegardless()
+            self.store.pollNow()
+        }
+        // Follow the Music app's lifecycle: quit shortly after it does.
+        store.onMusicTerminated = { [weak self] in
+            guard let self,
+                  UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true
+            else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if !NSRunningApplication.runningApplications(withBundleIdentifier: MusicBridge.musicBundleID).isEmpty { return }
+                NSApp.terminate(nil)
+            }
         }
 
         // Keep the window shadow in sync with the artwork-driven content.
@@ -117,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// running brings the widget back — the recovery path now that there is
     /// no menu bar icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        dormant = false
         revealWidget()
         showWelcome()
         return false
@@ -527,6 +567,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "bannerVisible": bannerController.isVisible,
             "bannerLocked": bannerSettings.locked,
             "lyricOffset": store.lyrics.offset,
+            "launchesAtLogin": launchesAtLogin,
+            "followMusicQuit": UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true,
             "captureRect": captureRect()
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {

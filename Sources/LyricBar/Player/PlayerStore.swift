@@ -66,6 +66,10 @@ final class PlayerStore: ObservableObject {
     var onHide: (() -> Void)?
     var onKeepOnTopChanged: ((Bool) -> Void)?
     var onPositionLockChanged: ((Bool) -> Void)?
+    /// Fired ~0.5 s after the Music app launches.
+    var onMusicLaunched: (() -> Void)?
+    /// Fired when the Music app terminates.
+    var onMusicTerminated: (() -> Void)?
 
     // MARK: Private
 
@@ -108,15 +112,23 @@ final class PlayerStore: ObservableObject {
         })
 
         let wnc = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didLaunchApplicationNotification,
-                     NSWorkspace.didTerminateApplicationNotification] {
-            observers.append(wnc.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                if app?.bundleIdentifier == MusicBridge.musicBundleID {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.pollNow() }
-                }
-            })
-        }
+        observers.append(wnc.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard app?.bundleIdentifier == MusicBridge.musicBundleID else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.pollNow()
+                self?.onMusicLaunched?()
+            }
+        })
+        observers.append(wnc.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard app?.bundleIdentifier == MusicBridge.musicBundleID else { return }
+            self?.onMusicTerminated?()
+        })
 
         // Commands coming back from the WidgetKit widget's buttons.
         observers.append(DistributedNotificationCenter.default().addObserver(

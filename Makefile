@@ -3,13 +3,14 @@ VERSION     = 0.1.0
 BUILD       = 1
 BUILD_DIR   = .build/release
 APP_DIR     = build/$(APP_NAME).app
+LSREGISTER  = /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 # Relocate SwiftPM caches into the repo and disable SwiftPM's manifest
 # sandbox — required inside restricted build environments (e.g. agent
 # sandboxes); harmless in a normal terminal.
 SWIFTPM_FLAGS = --manifest-cache local --cache-path .swiftpm-cache --disable-sandbox
 
-.PHONY: all build icon app install run zip clean
+.PHONY: all build icon app register install run zip clean
 
 all: app
 
@@ -35,18 +36,23 @@ app: build icon
 	@codesign --force --sign - "$(APP_DIR)"
 	@echo "✅  Built $(APP_DIR)"
 
-## Copy the app into /Applications (falls back to ~/Applications).
-install: app
+## Re-register the freshly re-signed bundle with LaunchServices — custom
+## URL schemes (lyricbar://) go stale after every rebuild otherwise.
+register:
+	$(LSREGISTER) -u "$(APP_DIR)" 2>/dev/null || true
+	$(LSREGISTER) -f "$(APP_DIR)"
+
+## Build and launch straight from ./build.
+run: app register
+	open "$(APP_DIR)"
+
+install: app register
 	@if rm -rf "/Applications/$(APP_NAME).app" 2>/dev/null && cp -R "$(APP_DIR)" /Applications/ 2>/dev/null; then \
 		echo "✅  Installed to /Applications/$(APP_NAME).app"; \
 	else \
 		mkdir -p ~/Applications && rm -rf ~/Applications/"$(APP_NAME).app" && cp -R "$(APP_DIR)" ~/Applications/; \
 		echo "✅  Installed to ~/Applications/$(APP_NAME).app"; \
 	fi
-
-## Build and launch straight from ./build.
-run: app
-	open "$(APP_DIR)"
 
 ## Zip the app for a release.
 zip: app

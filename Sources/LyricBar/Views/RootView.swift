@@ -134,9 +134,13 @@ struct RootView: View {
         }
         Button(store.keepOnTop ? "Stick to Desktop" : "Float Above Windows") { store.keepOnTop.toggle() }
         Button(store.positionLocked ? "Unlock Position" : "Lock Position") { store.positionLocked.toggle() }
-        Toggle("Start at Login", isOn: Binding(
+        Toggle("Launch at Login (hidden until Music starts)", isOn: Binding(
             get: { AppDelegate.shared?.launchesAtLogin ?? false },
             set: { _ in AppDelegate.shared?.toggleLaunchAtLogin() }
+        ))
+        Toggle("Quit when Music quits", isOn: Binding(
+            get: { UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true },
+            set: { UserDefaults.standard.set($0, forKey: "followMusicQuit") }
         ))
         Divider()
         Button("Open Apple Music") { store.openMusicApp() }
