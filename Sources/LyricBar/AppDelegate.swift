@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Created lazily so the widget's context menu (rendered before launch
     /// finishes) can reference it without force-unwrapping nil.
     private(set) lazy var bannerController = BannerController(store: store, settings: bannerSettings)
+    private(set) lazy var expandedController = ExpandedPanelController(store: store)
 
     private var panel: LyricBarPanel!
     private var welcomeWindow: NSWindow?
@@ -228,6 +229,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             bannerController.show()
         case "banner-hide":
             bannerController.hide()
+        case "expand":
+            expandedController.show()
+        case "collapse":
+            expandedController.hide()
         case "playpause":
             store.togglePlayPause()
         case "next":

@@ -242,6 +242,9 @@ struct BannerView: View {
             Button("重置偏移") { store.lyrics.resetOffset() }
             Divider()
             Button("打开歌词文件夹") { controller.openLyricsFolder() }
+            Button(AppDelegate.shared?.expandedController.isVisible == true ? "收起歌词面板" : "展开歌词面板") {
+                AppDelegate.shared?.expandedController.toggle()
+            }
             Divider()
             Button(settings.locked ? "解锁位置" : "锁定位置（鼠标穿透）") {
                 settings.locked.toggle()

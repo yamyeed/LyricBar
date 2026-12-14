@@ -120,6 +120,9 @@ struct RootView: View {
         Button(AppDelegate.shared?.bannerController.isVisible == true ? "Hide Lyrics Banner" : "Show Lyrics Banner") {
             AppDelegate.shared?.bannerController.toggle()
         }
+        Button(AppDelegate.shared?.expandedController.isVisible == true ? "Hide Lyrics Panel" : "Open Lyrics Panel") {
+            AppDelegate.shared?.expandedController.toggle()
+        }
         Divider()
         Menu("Widget Size") {
             ForEach(WidgetSize.allCases, id: \.self) { size in
