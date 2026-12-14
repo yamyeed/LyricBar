@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  权限与隐私说明：<a href="docs/PERMISSIONS.md">docs/PERMISSIONS.md</a> — 仅授权"音乐"一项，不读取其他应用数据
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/macOS-15%2B-blue?logo=apple" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Swift-5.9-orange?logo=swift" alt="Swift 5.9" />
   <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero dependencies" />
