@@ -31,12 +31,17 @@ final class LyricsController: ObservableObject {
 
     @Published private(set) var state: State = .idle
 
+    /// Per-track offset in seconds. Positive = lyrics appear later than
+    /// they're sung; negative = earlier. Persisted per persistent ID.
+    @Published private(set) var offset: TimeInterval = 0
+
     private var loadedForID: String?
     private var currentTask: Task<Void, Never>?
 
     func trackDidChange(for snapshot: MusicSnapshot, loadNow: Bool) {
         currentTask?.cancel()
         loadedForID = nil
+        offset = Self.loadOffset(for: snapshot.persistentID)
         state = .idle
         if loadNow {
             ensureLoaded(for: snapshot)
@@ -72,6 +77,32 @@ final class LyricsController: ObservableObject {
             }
         }
     }
+
+    // MARK: - Per-track offset
+
+    func adjustOffset(by delta: TimeInterval) {
+        offset += delta
+        guard let id = loadedForID, !id.isEmpty else { return }
+        Self.saveOffset(offset, for: id)
+    }
+
+    func resetOffset() {
+        offset = 0
+        guard let id = loadedForID, !id.isEmpty else { return }
+        Self.saveOffset(0, for: id)
+    }
+
+    private static func loadOffset(for id: String) -> TimeInterval {
+        let dict = UserDefaults.standard.dictionary(forKey: "lyricOffsets") as? [String: Double] ?? [:]
+        return dict[id] ?? 0
+    }
+
+    private static func saveOffset(_ value: TimeInterval, for id: String) {
+        guard !id.isEmpty else { return }
+        var dict = UserDefaults.standard.dictionary(forKey: "lyricOffsets") as? [String: Double] ?? [:]
+        dict[id] = value
+        UserDefaults.standard.set(dict, forKey: "lyricOffsets")
+    }
 }
 
 // MARK: - Service
@@ -98,6 +129,12 @@ enum LyricsService {
     private static let userAgent = "LyricBar/0.1 (macOS)"
 
     static func fetch(_ request: LyricsRequest) async -> LyricsController.State {
+        // 0. Local library — user-provided LRC wins over every online
+        // source (and over the disk cache, so edits show up right away).
+        if let local = LocalLyrics.load(title: request.title, artist: request.artist, cacheKey: request.cacheKey) {
+            return interpret(local)
+        }
+
         // 1. Disk cache
         if let cached = DiskCache.read(key: request.cacheKey) {
             return interpret(cached)

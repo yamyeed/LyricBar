@@ -519,6 +519,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "widgetVisible": panel.isVisible,
             "lyricsMode": store.showLyrics,
             "widgetSize": currentWidgetSize.rawValue,
+            "bannerVisible": bannerController.isVisible,
+            "bannerLocked": bannerSettings.locked,
+            "lyricOffset": store.lyrics.offset,
             "captureRect": captureRect()
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {

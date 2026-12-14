@@ -106,6 +106,11 @@ final class BannerController: ObservableObject {
         if panel.isVisible { hide() } else { show() }
     }
 
+    /// Opens (and creates) the local lyrics folder in Finder.
+    func openLyricsFolder() {
+        NSWorkspace.shared.open(LocalLyrics.directory)
+    }
+
     var isVisible: Bool { panel?.isVisible ?? false }
 
     // MARK: - Sizing
@@ -176,7 +181,7 @@ final class BannerController: ObservableObject {
             pausedSince = Date()
         }
         let overduePause = pausedSince.map { Date().timeIntervalSince($0) > 5 } ?? false
-        setFade(visible: timeline.line(at: store.displayPosition) != nil && !overduePause)
+        setFade(visible: timeline.line(at: store.displayPosition + store.lyrics.offset) != nil && !overduePause)
     }
 
     private func setFade(visible: Bool) {

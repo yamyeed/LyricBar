@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-blue?logo=apple" alt="macOS 14+" />
+  <img src="https://img.shields.io/badge/macOS-15%2B-blue?logo=apple" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Swift-5.9-orange?logo=swift" alt="Swift 5.9" />
   <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT" />

@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "LyricBar",
     platforms: [
-        .macOS(.v14)
+        .macOS("15.0")
     ],
     targets: [
         .target(

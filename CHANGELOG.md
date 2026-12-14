@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.1 — 2026-12-14
+
+- **M1 — lyrics banner window**: single/double-line floating banner with
+  glass (HUD vibrancy) or transparent background, hover-driven
+  click-through with an unlock pill, drag-to-move when unlocked, and
+  automatic fade-out after 5 s of pause or when no line is active.
+- **M2 — lyrics power-ups**: local LRC library
+  (`~/Library/Application Support/LyricBar/Lyrics`, beats every online
+  source), per-track timing offset from the banner menu, and an on-device
+  translation line (macOS Translation framework) replacing the next-line
+  preview when enabled.
+- Minimum macOS bumped to 15 (Translation framework requirement).
+- Diagnostics: `lyricbar://dump` now reports banner visibility, lock state
+  and the current lyric offset.
+
 ## 0.1.0 — 2026-12-14
 
 - Fork of [Rota](https://github.com/aalemoro/Rota) 2.3.0 (MIT, © Alessandro Gaudio), renamed **LyricBar**.
