@@ -106,15 +106,28 @@ struct BannerView: View {
     private var lines: some View {
         VStack(spacing: 4) {
             if let line = currentLine {
-                Text(line.text)
-                    .font(.system(size: settings.fontSize, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(isGlass ? 0.35 : 0.85), radius: isGlass ? 2 : 4, y: 1)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
+                if let words = line.words, !words.isEmpty {
+                    FlowLayout(spacing: 0) {
+                        ForEach(words) { word in
+                            KaraokeWord(word: word, position: store.displayPosition + store.lyrics.offset, fontSize: settings.fontSize)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 18)
+                    .shadow(color: .black.opacity(isGlass ? 0.35 : 0.85), radius: isGlass ? 2 : 4, y: 1)
                     .id(line.id)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
+                } else {
+                    Text(line.text)
+                        .font(.system(size: settings.fontSize, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(isGlass ? 0.35 : 0.85), radius: isGlass ? 2 : 4, y: 1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 18)
+                        .id(line.id)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
             if settings.layout == .double {
                 if let translation = translationText {
@@ -251,6 +264,106 @@ struct BannerView: View {
                 controller.applyLock()
             }
             Button("隐藏横幅") { controller.hide() }
+        }
+    }
+}
+
+// MARK: - Word karaoke
+
+private struct KaraokeWord: View {
+
+    let word: WordTiming
+    let position: Double
+    let fontSize: CGFloat
+
+    private enum WordState {
+        case past, active, future
+    }
+
+    private var state: WordState {
+        if position >= word.end { return .past }
+        if position >= word.start { return .active }
+        return .future
+    }
+
+    var body: some View {
+        Text(word.text)
+            .font(.system(size: fontSize, weight: .semibold))
+            .foregroundStyle(.white.opacity(state == .future ? 0.4 : 1.0))
+            .scaleEffect(state == .active ? 1.08 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: state)
+    }
+}
+
+// MARK: - Flow layout (wraps karaoke words across lines)
+
+private struct FlowLayout: Layout {
+
+    var spacing: CGFloat = 0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxRowWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                maxRowWidth = max(maxRowWidth, x)
+                x = 0
+                y += rowHeight
+                rowHeight = 0
+            }
+            x += size.width
+            rowHeight = max(rowHeight, size.height)
+        }
+        maxRowWidth = max(maxRowWidth, x)
+        return CGSize(width: proposal.width ?? maxRowWidth, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let maxWidth = max(0, bounds.width)
+        var rows: [[Int]] = []
+        var rowWidths: [CGFloat] = []
+        var rowHeights: [CGFloat] = []
+        var currentRow: [Int] = []
+        var x: CGFloat = 0
+        var rowHeight: CGFloat = 0
+
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                rows.append(currentRow)
+                rowWidths.append(x)
+                rowHeights.append(rowHeight)
+                currentRow = []
+                x = 0
+                rowHeight = 0
+            }
+            currentRow.append(index)
+            x += size.width
+            rowHeight = max(rowHeight, size.height)
+        }
+        if !currentRow.isEmpty {
+            rows.append(currentRow)
+            rowWidths.append(x)
+            rowHeights.append(rowHeight)
+        }
+
+        var y = bounds.minY
+        for (rowIndex, row) in rows.enumerated() {
+            var x = bounds.minX + (bounds.width - rowWidths[rowIndex]) / 2
+            for subviewIndex in row {
+                let size = subviews[subviewIndex].sizeThatFits(.unspecified)
+                subviews[subviewIndex].place(
+                    at: CGPoint(x: x, y: y),
+                    anchor: .topLeading,
+                    proposal: .unspecified
+                )
+                x += size.width + spacing
+            }
+            y += rowHeights[rowIndex]
         }
     }
 }

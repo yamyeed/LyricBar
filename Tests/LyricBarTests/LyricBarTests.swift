@@ -1,0 +1,112 @@
+//
+//  LyricBarTests.swift
+//  LyricBar
+//
+//  Headless checks for the pure lyric logic: TTML word-timing parsing,
+//  timeline lookup, LRC timestamps and path sanitizing.
+//
+
+import XCTest
+@testable import LyricBar
+
+final class LyricBarTests: XCTestCase {
+
+    // MARK: - TTML
+
+    private static let fixture = """
+    <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+      <body><div>
+        <p begin="00:10.000" end="00:14.000"><span begin="00:10.000" end="00:11.500">Hello </span><span begin="00:11.500" end="00:13.000">world</span></p>
+        <p begin="00:15.000" end="00:18.000" ttm:role="x-translation"><span begin="00:15.000" end="00:18.000">你好世界</span></p>
+        <p begin="00:15.000" end="00:18.000"><span begin="00:15.000" end="00:16.000">Hi </span><span ttm:role="x-bg"><span begin="00:16.000" end="00:17.000">(bg vocal)</span></span></p>
+      </div></body>
+    </tt>
+    """
+
+    func testParseTTMLWordTiming() {
+        let lines = TTML.parse(Self.fixture)
+        XCTAssertEqual(lines.count, 2, "x-translation line must be skipped")
+
+        XCTAssertEqual(lines[0].time, 10.0, accuracy: 0.001)
+        XCTAssertEqual(lines[0].text, "Hello world")
+        XCTAssertEqual(lines[0].words?.count, 2)
+        XCTAssertEqual(lines[0].words?[0].text, "Hello ")
+        XCTAssertEqual(lines[0].words?[0].start ?? 0, 10.0, accuracy: 0.001)
+        XCTAssertEqual(lines[0].words?[1].end ?? 0, 13.0, accuracy: 0.001)
+
+        XCTAssertEqual(lines[1].text, "Hi", "background vocals must be skipped")
+        XCTAssertEqual(lines[1].words, nil, "single-word lines fall back to line-level display")
+    }
+
+    func testParseRealWorldAMLLTTML() {
+        // Real shape from the AMLL TTML database (晴天 — per-character spans).
+        let ttml = """
+        <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal"><body dur="04:25.541"><div xmlns="" begin="00:29.231" end="04:25.541"><p begin="00:29.231" end="00:32.723" ttm:agent="v1" itunes:key="L1"><span begin="00:29.231" end="00:29.692">故</span><span begin="00:29.692" end="00:30.057">事</span><span begin="00:30.057" end="00:30.472">的</span><span begin="00:30.472" end="00:31.329">小</span><span begin="00:31.329" end="00:31.799">黄</span><span begin="00:31.799" end="00:32.723">花</span></p></div></body></tt>
+        """
+        let lines = TTML.parse(ttml)
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines[0].time, 29.231, accuracy: 0.001)
+        XCTAssertEqual(lines[0].text, "故事的小黄花")
+        XCTAssertEqual(lines[0].words?.count, 6)
+        XCTAssertEqual(lines[0].words?.first?.text, "故")
+        XCTAssertEqual(lines[0].words?.last?.end ?? 0, 32.723, accuracy: 0.001)
+    }
+
+    func testTTMLTimeParsing() {
+        XCTAssertEqual(TTML.time("00:29.231") ?? 0, 29.231, accuracy: 0.001)
+        XCTAssertEqual(TTML.time("1:02.5") ?? 0, 62.5, accuracy: 0.001)
+        XCTAssertEqual(TTML.time("62.5") ?? 0, 62.5, accuracy: 0.001)
+        XCTAssertNil(TTML.time(nil))
+        XCTAssertNil(TTML.time("abc"))
+    }
+
+    // MARK: - Timeline
+
+    private func makeTimeline() -> LyricTimeline {
+        LyricTimeline(parsed: [
+            LyricLine(id: 0, time: 10, text: "first"),
+            LyricLine(id: 1, time: 20, text: "second"),
+            LyricLine(id: 2, time: 30, text: "third"),
+        ])
+    }
+
+    func testTimelineLineLookup() {
+        let timeline = makeTimeline()
+        XCTAssertNil(timeline.line(at: 9.9), "before the first line")
+        XCTAssertEqual(timeline.line(at: 10)?.text, "first")
+        // A line stays current until the next one starts.
+        XCTAssertEqual(timeline.line(at: 19.9)?.text, "first")
+        XCTAssertEqual(timeline.line(at: 25)?.text, "second")
+        // The final line lingers for 8 s.
+        XCTAssertEqual(timeline.line(at: 37.9)?.text, "third")
+        XCTAssertNil(timeline.line(at: 38.1))
+    }
+
+    func testTimelineNextLine() {
+        let timeline = makeTimeline()
+        let first = timeline.line(at: 10)
+        XCTAssertEqual(timeline.line(after: first!)?.text, "second")
+        let last = timeline.line(at: 36)
+        XCTAssertNil(timeline.line(after: last!))
+    }
+
+    // MARK: - LRC
+
+    func testParseLRCTimestamps() {
+        let lrc = "[01:02.50]alpha\n[00:05]beta\n[00:10.000][00:20.000]gamma"
+        let lines = LyricsService.parseLRC(lrc)
+        XCTAssertEqual(lines.count, 4, "multi-timestamp lines expand")
+        XCTAssertEqual(lines[0].time, 5.0, accuracy: 0.001)
+        XCTAssertEqual(lines[1].time, 10.0, accuracy: 0.001)
+        XCTAssertEqual(lines[1].text, "gamma")
+        XCTAssertEqual(lines[3].time, 62.5, accuracy: 0.001)
+        XCTAssertEqual(lines[3].text, "alpha")
+    }
+
+    // MARK: - Local lyrics
+
+    func testLocalLyricsSanitize() {
+        XCTAssertEqual(LocalLyrics.sanitize("a/b\\c:d?e*f|g\"h<i>j"), "a_b_c_d_e_f_g_h_i_j")
+        XCTAssertEqual(LocalLyrics.sanitize("  hello  "), "hello")
+    }
+}

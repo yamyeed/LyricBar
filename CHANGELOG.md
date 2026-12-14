@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 — 2026-12-14
+
+- **M4 — word-level karaoke**: lyrics now come from the AMLL TTML database
+  (`api.amll.dev`, Apple-Music-style per-word timing) ahead of LRCLIB; the
+  banner lights up each word as it's sung (flow layout wraps long lines).
+  Falls back to line-level LRC display when a song has no TTML.
+- SwiftPM test target (`swift test`) covering TTML parsing (real-world
+  AMLL shape, x-bg / x-translation skipping), timeline lookup, LRC
+  timestamps and path sanitizing.
+
 ## 0.1.1 — 2026-12-14
 
 - **M1 — lyrics banner window**: single/double-line floating banner with

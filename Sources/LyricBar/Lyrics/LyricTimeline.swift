@@ -16,6 +16,8 @@ struct BannerLine: Equatable, Identifiable {
     let text: String
     let start: Double
     let end: Double
+    /// Word-level karaoke timing when the source provides it.
+    let words: [WordTiming]?
 }
 
 struct LyricTimeline: Equatable {
@@ -34,7 +36,7 @@ struct LyricTimeline: Equatable {
         var result: [BannerLine] = []
         for (index, line) in parsed.enumerated() {
             let end = index + 1 < parsed.count ? parsed[index + 1].time : line.time + 8
-            result.append(BannerLine(id: line.id, text: line.text, start: line.time, end: end))
+            result.append(BannerLine(id: line.id, text: line.text, start: line.time, end: end, words: line.words))
         }
         self.lines = result
     }

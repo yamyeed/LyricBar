@@ -15,6 +15,11 @@ let package = Package(
             name: "LyricBar",
             dependencies: ["LyricBarKit"],
             path: "Sources/LyricBar"
+        ),
+        .testTarget(
+            name: "LyricBarTests",
+            dependencies: ["LyricBar"],
+            path: "Tests/LyricBarTests"
         )
     ]
 )

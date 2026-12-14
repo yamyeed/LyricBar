@@ -14,6 +14,8 @@ struct LyricLine: Equatable, Identifiable {
     let id: Int
     let time: Double
     let text: String
+    /// Word-level karaoke timing (TTML sources only).
+    var words: [WordTiming]? = nil
 }
 
 // MARK: - Controller
@@ -124,6 +126,7 @@ enum LyricsService {
         var instrumental: Bool?
         var plainLyrics: String?
         var syncedLyrics: String?
+        var ttmlLyrics: String?
     }
 
     private static let userAgent = "LyricBar/0.1 (macOS)"
@@ -140,13 +143,28 @@ enum LyricsService {
             return interpret(cached)
         }
 
-        // 2. Exact match endpoint
+        // 2. AMLL TTML database — word-level karaoke timing.
+        if let ttml = await AMLLService.fetchTTML(title: request.title, artist: request.artist, duration: request.duration) {
+            let record = LRCRecord(
+                trackName: request.title,
+                artistName: request.artist,
+                duration: request.duration,
+                instrumental: nil,
+                plainLyrics: nil,
+                syncedLyrics: nil,
+                ttmlLyrics: ttml
+            )
+            DiskCache.write(record, key: request.cacheKey)
+            return interpret(record)
+        }
+
+        // 3. LRCLIB exact match
         if let record = await getExact(request) {
             DiskCache.write(record, key: request.cacheKey)
             return interpret(record)
         }
 
-        // 3. Fuzzy search fallback
+        // 4. LRCLIB fuzzy search fallback
         if let record = await search(request) {
             DiskCache.write(record, key: request.cacheKey)
             return interpret(record)
@@ -156,6 +174,10 @@ enum LyricsService {
     }
 
     private static func interpret(_ record: LRCRecord) -> LyricsController.State {
+        if let ttml = record.ttmlLyrics, !ttml.isEmpty {
+            let lines = TTML.parse(ttml)
+            if !lines.isEmpty { return .synced(lines) }
+        }
         if record.instrumental == true {
             return .instrumental
         }
