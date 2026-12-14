@@ -117,6 +117,9 @@ struct RootView: View {
         Button("Previous Track") { store.previousTrack() }
         Divider()
         Button(store.showLyrics ? "Hide Lyrics" : "Show Lyrics") { store.showLyrics.toggle() }
+        Button(AppDelegate.shared?.bannerController.isVisible == true ? "Hide Lyrics Banner" : "Show Lyrics Banner") {
+            AppDelegate.shared?.bannerController.toggle()
+        }
         Divider()
         Menu("Widget Size") {
             ForEach(WidgetSize.allCases, id: \.self) { size in

@@ -39,6 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static private(set) var shared: AppDelegate!
 
     let store = PlayerStore()
+    let bannerSettings = BannerSettings()
+    var bannerController: BannerController!
 
     private var panel: LyricBarPanel!
     private var welcomeWindow: NSWindow?
@@ -75,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setUpMainMenu()
         setUpPanel()
         store.start()
+
+        bannerController = BannerController(store: store, settings: bannerSettings)
+        bannerController.start()
 
         // LyricBar's widget lives behind every window, so a silent launch looks
         // like nothing happened. Greet the user the first time (and after,
@@ -216,6 +221,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !panel.isVisible { showWidget() }
         case "player":
             store.showLyrics = false
+        case "banner":
+            bannerController.toggle()
+        case "banner-show":
+            bannerController.show()
+        case "banner-hide":
+            bannerController.hide()
         case "playpause":
             store.togglePlayPause()
         case "next":

@@ -199,7 +199,9 @@ final class PlayerStore: ObservableObject {
         }
 
         if trackChanged {
-            lyrics.trackDidChange(for: snap, loadNow: showLyrics)
+            // The banner needs lyrics even when the widget's lyrics view is
+            // closed, so always fetch on track change (LRCLIB hits are cached).
+            lyrics.trackDidChange(for: snap, loadNow: true)
         }
 
         publishWidgetState()
