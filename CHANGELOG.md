@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 — 2026-12-14
+
+- Fork of [Rota](https://github.com/aalemoro/Rota) 2.3.0 (MIT, © Alessandro Gaudio), renamed **LyricBar**.
+- New identity: bundle id `app.lyricbar.macos`, app group `group.app.lyricbar.macos`, URL scheme `lyricbar://`.
+- Removed the WidgetKit extension and upstream distribution scripts (git history keeps them).
+- Next (M1): single/double-line lyrics banner window with lock + click-through and pause fade-out.
+
 ## 2.3.0 (App Store build) — 2026-08-04
 
 - 🎨 **New app icon** — a pixel-art eighth note, black on white with a single

@@ -2,11 +2,11 @@
   <img src="design/logo.png" width="128" alt="Rota icon" />
 </p>
 
-<h1 align="center">Rota</h1>
+<h1 align="center">LyricBar</h1>
 
 <p align="center">
-  A floating Apple&nbsp;Music widget for macOS — artwork-first, with synced lyrics.<br/>
-  <em>rota</em> · Latin for "wheel"
+  macOS Apple Music 歌词悬浮窗 — 单/双行横幅、逐句同步、玻璃质感。<br/>
+  Fork of <a href="https://github.com/aalemoro/Rota">Rota</a> (MIT) © Alessandro Gaudio
 </p>
 
 <p align="center">

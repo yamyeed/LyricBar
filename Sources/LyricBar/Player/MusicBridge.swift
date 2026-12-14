@@ -1,6 +1,6 @@
 //
 //  MusicBridge.swift
-//  Rota
+//  LyricBar
 //
 //  A thin, reliable Apple Events bridge to the Music app.
 //  No MusicKit, no private APIs — the same approach used by
@@ -58,7 +58,7 @@ final class MusicBridge {
     static let musicBundleID = "com.apple.Music"
 
     /// All Apple Events run off the main thread, serially.
-    private let queue = DispatchQueue(label: "app.rota.musicbridge", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.lyricbar.musicbridge", qos: .userInitiated)
     private var compiledScripts: [String: NSAppleScript] = [:]
 
     var isMusicRunning: Bool {
@@ -262,7 +262,7 @@ final class MusicBridge {
             var errorInfo: NSDictionary?
             NSAppleScript(source: source)?.executeAndReturnError(&errorInfo)
             if let errorInfo {
-                NSLog("Rota bridge command error: \(errorInfo)")
+                NSLog("LyricBar bridge command error: \(errorInfo)")
             }
             if let then {
                 DispatchQueue.main.async { then() }

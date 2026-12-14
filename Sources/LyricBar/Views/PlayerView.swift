@@ -1,6 +1,6 @@
 //
 //  PlayerView.swift
-//  Rota
+//  LyricBar
 //
 //  The player face, adaptive to the three widget sizes.
 //  Idle = pure album art; everything below fades in on hover.

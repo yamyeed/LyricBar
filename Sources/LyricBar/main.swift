@@ -1,6 +1,6 @@
 //
 //  main.swift
-//  Rota — a floating Apple Music widget for macOS
+//  LyricBar — a floating Apple Music widget for macOS
 //
 //  Created by Alessandro Gaudio.
 //  MIT License.

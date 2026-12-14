@@ -1,6 +1,6 @@
 //
 //  Lyrics.swift
-//  Rota
+//  LyricBar
 //
 //  Synced lyrics from LRCLIB (lrclib.net) — a free, keyless lyrics API.
 //  Only track title / artist / album / duration ever leave the machine.
@@ -95,7 +95,7 @@ enum LyricsService {
         var syncedLyrics: String?
     }
 
-    private static let userAgent = "Rota/2.0 (macOS; +https://github.com/aalemoro/Rota)"
+    private static let userAgent = "LyricBar/0.1 (macOS)"
 
     static func fetch(_ request: LyricsRequest) async -> LyricsController.State {
         // 1. Disk cache
@@ -246,7 +246,7 @@ private enum DiskCache {
     private static var directory: URL? {
         guard let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
         else { return nil }
-        let dir = base.appendingPathComponent("Rota/Lyrics", isDirectory: true)
+        let dir = base.appendingPathComponent("LyricBar/Lyrics", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

@@ -1,6 +1,6 @@
 //
 //  Shared.swift
-//  RotaKit — shared between the Rota app and its WidgetKit extension.
+//  LyricBarKit — shared between the LyricBar app and its WidgetKit extension.
 //
 //  The app publishes a now-playing snapshot (JSON + cover JPEGs) into the
 //  app-group container; the widget renders it and sends commands back
@@ -41,9 +41,9 @@ public struct SharedNowPlaying: Codable {
 
 public enum SharedStore {
 
-    public static let groupID = "group.io.github.aalemoro.rota"
-    public static let widgetKind = "RotaNowPlaying"
-    public static let commandNotification = Notification.Name("io.github.aalemoro.rota.command")
+    public static let groupID = "group.app.lyricbar.macos"
+    public static let widgetKind = "LyricBarNowPlaying"
+    public static let commandNotification = Notification.Name("app.lyricbar.macos.command")
 
     // MARK: Container
 

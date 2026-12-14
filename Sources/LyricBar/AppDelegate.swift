@@ -1,6 +1,6 @@
 //
 //  AppDelegate.swift
-//  Rota
+//  LyricBar
 //
 //  Owns the floating panel and app lifecycle. No Dock icon, no menu bar
 //  item: everything lives in the widget's right-click menu, and reopening
@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     let store = PlayerStore()
 
-    private var panel: RotaPanel!
+    private var panel: LyricBarPanel!
     private var welcomeWindow: NSWindow?
     private var revealWork: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setUpPanel()
         store.start()
 
-        // Rota's widget lives behind every window, so a silent launch looks
+        // LyricBar's widget lives behind every window, so a silent launch looks
         // like nothing happened. Greet the user the first time (and after,
         // unless they opt out) — but never when macOS launches us at login.
         let defaults = UserDefaults.standard
@@ -106,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         false
     }
 
-    /// Launching Rota again (Spotlight, Launchpad, `open -a Rota`) while it's
+    /// Launching LyricBar again (Spotlight, Launchpad, `open -a LyricBar`) while it's
     /// running brings the widget back — the recovery path now that there is
     /// no menu bar icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Rota"
+            window.title = "LyricBar"
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
@@ -177,11 +177,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About Rota", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "About LyricBar", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Rota", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide LyricBar", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Rota", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit LyricBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
@@ -194,14 +194,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.mainMenu = main
     }
 
-    // MARK: - rota:// URL scheme (scripting & automation)
+    // MARK: - lyricbar:// URL scheme (scripting & automation)
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { handle(url) }
     }
 
     private func handle(_ url: URL) {
-        guard url.scheme?.lowercased() == "rota" else { return }
+        guard url.scheme?.lowercased() == "lyricbar" else { return }
         switch url.host?.lowercased() {
         case "show":
             showWidget()
@@ -249,7 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func setUpPanel() {
         let size = currentWidgetSize.dimensions
-        panel = RotaPanel(
+        panel = LyricBarPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -271,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         host.frame = NSRect(origin: .zero, size: size)
         panel.contentView = host
 
-        panel.setFrameAutosaveName("RotaPanelSquare")
+        panel.setFrameAutosaveName("LyricBarPanelSquare")
         let visibleSomewhere = NSScreen.screens.contains { $0.visibleFrame.intersects(panel.frame) }
         if !visibleSomewhere || panel.frame.origin == .zero {
             placeDefault()
@@ -406,7 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 try SMAppService.mainApp.register()
             }
         } catch {
-            NSLog("Rota: launch-at-login toggle failed: \(error)")
+            NSLog("LyricBar: launch-at-login toggle failed: \(error)")
         }
     }
 
@@ -414,11 +414,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.openMusicApp()
     }
 
-    // MARK: - rota://move
+    // MARK: - lyricbar://move
 
-    /// rota://move?corner=topleft|topright|bottomleft|bottomright|center&margin=32
-    /// rota://move?x=40&y=60          (from the visible area's top-left)
-    /// rota://move?gx=8&gy=581&w=360&h=360   (global CGWindow-style frame)
+    /// lyricbar://move?corner=topleft|topright|bottomleft|bottomright|center&margin=32
+    /// lyricbar://move?x=40&y=60          (from the visible area's top-left)
+    /// lyricbar://move?gx=8&gy=581&w=360&h=360   (global CGWindow-style frame)
     private func moveWidget(_ url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let screen = panel.screen ?? NSScreen.main
@@ -510,11 +510,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "captureRect": captureRect()
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
-            try? data.write(to: URL(fileURLWithPath: "/tmp/rota_state.json"))
+            try? data.write(to: URL(fileURLWithPath: "/tmp/lyricbar_state.json"))
         }
     }
 
-    /// Renders the widget's own view hierarchy to /tmp/rota_snapshot.png
+    /// Renders the widget's own view hierarchy to /tmp/lyricbar_snapshot.png
     /// (retina scale, transparent rounded corners). No screen-recording
     /// permission needed — the app draws itself.
     private func snapshotWidget() {
@@ -523,7 +523,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let data = rep.representation(using: .png, properties: [:]) else { return }
-        try? data.write(to: URL(fileURLWithPath: "/tmp/rota_snapshot.png"))
+        try? data.write(to: URL(fileURLWithPath: "/tmp/lyricbar_snapshot.png"))
     }
 
     /// The widget's frame in top-left-origin screen coordinates,
@@ -540,7 +540,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 // MARK: - Panel
 
 /// Borderless, non-activating panel that hosts the widget.
-final class RotaPanel: NSPanel {
+final class LyricBarPanel: NSPanel {
 
     weak var store: PlayerStore?
 

@@ -1,6 +1,6 @@
 //
 //  ITunesArtwork.swift
-//  Rota
+//  LyricBar
 //
 //  Fallback artwork: streaming tracks sometimes expose no artwork through
 //  the Music app's scripting interface, so we resolve the cover from

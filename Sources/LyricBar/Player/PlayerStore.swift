@@ -1,6 +1,6 @@
 //
 //  PlayerStore.swift
-//  Rota
+//  LyricBar
 //
 //  Single source of truth for the UI. Polls the Music app, listens for
 //  its distributed notifications, and exposes optimistic actions.
@@ -11,7 +11,7 @@ import SwiftUI
 import Combine
 import CoreImage
 import WidgetKit
-import RotaKit
+import LyricBarKit
 
 final class PlayerStore: ObservableObject {
 

@@ -1,6 +1,6 @@
 //
 //  LyricsView.swift
-//  Rota
+//  LyricBar
 //
 //  Apple Music-style lyrics: big bold lines, the current one lit up,
 //  auto-scrolling in sync with playback. Click a line to jump there.
