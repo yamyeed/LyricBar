@@ -37,6 +37,10 @@
 
 - 🎤 **歌词横幅** — 单/双行悬浮条，玻璃（HUD vibrancy）或全透明背景；锁定时
   鼠标穿透，悬停出现解锁胶囊，解锁后拖动定位，暂停 5 秒或无歌词时淡出。
+- 🎬 **视频字幕模式** — 加载一个 SRT/WebVTT 字幕文件，横幅改跟 QuickTime
+  Player 的播放进度走：同样的淡出、偏移微调、第二行预览。边挂机边看剧时
+  字幕漂在桌面上，比小窗口里的清晰得多（本地播放器；浏览器视频没有公开的
+  进度接口，暂不支持）。
 - 🀄 **逐字卡拉 OK** — 优先从 [AMLL TTML 数据库](https://api.amll.dev)（Apple
   Music 同款逐字时间轴）取词，每个字随演唱从左到右填充；没有 TTML 时退回
   [LRCLIB](https://lrclib.net) 的逐行 LRC。
@@ -110,6 +114,7 @@ make clean   # 清掉全部构建产物
 | 用自己的 LRC | 丢进 `~/Library/Application Support/LyricBar/Lyrics/` → 右键 → 打开歌词文件夹 |
 | 换尺寸 | 右键 → **Widget Size** → Small / Medium / Large |
 | 横幅宽度/字重/颜色 | 右键 → **宽度** / **文字样式**（字重、颜色预设，记住选择） |
+| 本地视频挂字幕 | 右键 → **显示 → 视频字幕** → **选择字幕文件…**（SRT/WebVTT，用 QuickTime Player 播放视频） |
 | 移动小组件 | 拖动（默认锁定，⌘-drag 或菜单解锁） |
 | 悬浮在最上层 | 悬停 → 📌 固定（再点回到桌面层） |
 | 开机自启 | 右键 → **Launch at Login**（隐形启动，Music 打开后才出现） |

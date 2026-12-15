@@ -2,13 +2,16 @@
 
 LyricBar 对系统和其他应用的数据访问面非常小。本文列出全部事实，均可在源码中核对。
 
-## 系统权限（仅一项）
+## 系统权限（最多两项）
 
 | 权限 | 用途 | 触发时机 |
 |---|---|---|
 | 自动化 → 音乐（Apple Events → `com.apple.Music`） | 读取当前歌曲/进度/封面，发送播放控制 | 首次在音乐 App 播放歌曲时弹窗 |
+| 自动化 → QuickTime Player（Apple Events → `com.apple.QuickTimePlayerX`） | 外挂字幕模式下读取视频播放进度 | 首次在加载了字幕文件且 QuickTime 在播时弹窗（不加载字幕文件则永远不会触发） |
 
-- 全部 AppleScript 调用只指向 `tell application "Music"`（`Sources/LyricBar/Player/MusicBridge.swift`，bundle id `com.apple.Music`）。代码中不存在对 Spotify、QQ 音乐、浏览器或任何其他应用的 Apple Events。
+- 音乐相关的 AppleScript 调用只指向 `tell application "Music"`（`Sources/LyricBar/Player/MusicBridge.swift`，bundle id `com.apple.Music`）。
+- 外挂字幕模式的 AppleScript 调用只指向 `tell application "QuickTime Player"`（`Sources/LyricBar/Subtitles/QuickTimeBridge.swift`），只读取前台文档的当前时间与时长，不读取视频内容、字幕内容或其他信息，也不发送任何控制指令。
+- 代码中不存在对 Spotify、QQ 音乐、浏览器或任何其他应用的 Apple Events。
 - 不使用 MediaRemote / 系统级"正在播放"接口，因此不会读取其他应用正在播放的内容。
 - 收听 `com.apple.Music.playerInfo` 是音乐 App 自己发出的公开广播通知，不涉及任何权限，也不涉及其他应用。
 
@@ -51,3 +54,5 @@ macOS 的自动化授权按「发起应用 × 目标应用」记录。因为 Lyr
 | `~/Library/Caches/LyricBar/Lyrics` | 歌词磁盘缓存（可随时删除） |
 | `~/Library/Application Support/LyricBar/Lyrics` | 你的本地 .lrc 歌词库 |
 | `~/Library/Group Containers/group.app.lyricbar.macos` | 上一曲状态（幽灵模式） |
+
+- 字幕文件的偏移量按文件路径记录在 UserDefaults 里，字幕文件本身不会被复制或修改。

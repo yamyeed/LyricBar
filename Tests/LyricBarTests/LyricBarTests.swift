@@ -289,4 +289,70 @@ final class LyricBarTests: XCTestCase {
         XCTAssertEqual(BannerSettings.Width.standard.points, 600)
         XCTAssertEqual(BannerSettings.Width.wide.points, 720, "wide keeps the historical default width")
     }
+
+    // MARK: - Subtitle parsing (SRT / WebVTT)
+
+    private static let srtFixture = """
+    1
+    00:00:01,000 --> 00:00:04,000
+    <i>Hello there!</i>
+
+    2
+    00:00:06,500 --> 00:00:09,000
+    General Kenobi.
+    You <b>are</b> a bold one.
+
+    3
+    00:00:10,000 --> 00:00:12,000
+    我说中文也没有问题。
+    """
+
+    func testParseSRT() {
+        let cues = SubtitleParser.parse(Self.srtFixture)
+        XCTAssertEqual(cues.count, 3)
+        XCTAssertEqual(cues[0].start, 1.0, accuracy: 0.001)
+        XCTAssertEqual(cues[0].end, 4.0, accuracy: 0.001)
+        XCTAssertEqual(cues[0].text, "Hello there!", "HTML tags are stripped")
+        XCTAssertEqual(cues[1].start, 6.5, accuracy: 0.001)
+        XCTAssertEqual(cues[1].text, "General Kenobi.\nYou are a bold one.", "multi-line cues survive")
+        XCTAssertEqual(cues[2].text, "我说中文也没有问题。")
+    }
+
+    func testParseVTT() {
+        let vtt = """
+        WEBVTT
+
+        1
+        00:01.000 --> 00:04.000 align:start position:10%
+        Cue with settings
+
+        01:05.000 --> 01:07.500
+        &amp;entities &lt;quoted&gt;
+        """
+        let cues = SubtitleParser.parse(vtt)
+        XCTAssertEqual(cues.count, 2, "VTT header and block ids are skipped")
+        XCTAssertEqual(cues[0].start, 1.0, accuracy: 0.001)
+        XCTAssertEqual(cues[0].end, 4.0, accuracy: 0.001, "cue settings after the end timestamp are ignored")
+        XCTAssertEqual(cues[1].start, 65.0, accuracy: 0.001, "hour-less MM:SS.mmm timestamps work")
+        XCTAssertEqual(cues[1].text, "&entities <quoted>")
+    }
+
+    func testParseSubtitleTolerance() {
+        XCTAssertTrue(SubtitleParser.parse("").isEmpty)
+        XCTAssertTrue(SubtitleParser.parse("not a subtitle file").isEmpty)
+        // A cue whose end precedes its start is dropped, not reordered.
+        let bad = "1\n00:00:05,000 --> 00:00:02,000\nbackwards"
+        XCTAssertTrue(SubtitleParser.parse(bad).isEmpty)
+    }
+
+    func testSubtitleTimelineHoldsUntilNextCue() {
+        let cues = SubtitleParser.parse(Self.srtFixture)
+        let timeline = SubtitleTimeline.make(cues: cues)
+        // Gap between cue 0 (ends 4.0) and cue 1 (starts 6.5): cue 0 holds.
+        XCTAssertEqual(timeline.lines[0].end, 6.5, accuracy: 0.001)
+        // Last cue lingers 5 s past its end.
+        XCTAssertEqual(timeline.lines[2].end, 12.0 + 5.0, accuracy: 0.001)
+        XCTAssertEqual(timeline.line(at: 5.0)?.text, "Hello there!")
+        XCTAssertEqual(timeline.line(at: 16.0)?.text, "我说中文也没有问题。")
+    }
 }

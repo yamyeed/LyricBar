@@ -38,14 +38,16 @@ final class BannerController: ObservableObject {
 
     private let store: PlayerStore
     private let settings: BannerSettings
+    private let subtitles: SubtitleController
     private var panel: BannerPanel?
     private var timer: Timer?
     private var pausedSince: Date?
     private var fadeVisible = false
 
-    init(store: PlayerStore, settings: BannerSettings) {
+    init(store: PlayerStore, settings: BannerSettings, subtitles: SubtitleController) {
         self.store = store
         self.settings = settings
+        self.subtitles = subtitles
     }
 
     // MARK: - Lifecycle
@@ -70,7 +72,13 @@ final class BannerController: ObservableObject {
         panel.setFrameAutosaveName("LyricBarBanner")
         panel.alphaValue = 0
 
-        let host = NSHostingView(rootView: BannerView(store: store, lyrics: store.lyrics, settings: settings, controller: self))
+        let host = NSHostingView(rootView: BannerView(
+            store: store,
+            lyrics: store.lyrics,
+            subtitles: subtitles,
+            settings: settings,
+            controller: self
+        ))
         host.frame = initial
         panel.contentView = host
 
@@ -167,23 +175,28 @@ final class BannerController: ObservableObject {
 
     // MARK: - Pause / no-lyrics fade
 
-    private var isPlaying: Bool {
-        store.availability == .ready && store.snapshot.state == .playing
-    }
-
-    private var timeline: LyricTimeline {
-        store.lyrics.timeline(duration: store.snapshot.duration)
+    /// What's on the banner right now, per the chosen source: the timeline,
+    /// the position it's looked up at, and whether content is playing.
+    private var presentation: (timeline: LyricTimeline, position: Double, playing: Bool) {
+        if settings.source == .subtitles, !subtitles.timeline.lines.isEmpty {
+            return (subtitles.timeline, subtitles.displayPosition, subtitles.playing)
+        }
+        return (
+            store.lyrics.timeline(duration: store.snapshot.duration),
+            store.displayPosition + store.lyrics.offset,
+            store.availability == .ready && store.snapshot.state == .playing
+        )
     }
 
     private func syncVisibility() {
-        let playing = isPlaying
-        if playing {
+        let current = presentation
+        if current.playing {
             pausedSince = nil
         } else if pausedSince == nil {
             pausedSince = Date()
         }
         let overduePause = pausedSince.map { Date().timeIntervalSince($0) > 5 } ?? false
-        setFade(visible: timeline.line(at: store.displayPosition + store.lyrics.offset) != nil && !overduePause)
+        setFade(visible: current.timeline.line(at: current.position) != nil && !overduePause)
     }
 
     private func setFade(visible: Bool) {

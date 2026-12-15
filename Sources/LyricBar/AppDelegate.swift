@@ -40,9 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     let store = PlayerStore()
     let bannerSettings = BannerSettings()
+    /// Lazy: @MainActor init can't run in the nonisolated property-initializer
+    /// context; first access is always on the main thread.
+    private(set) lazy var subtitleController = SubtitleController()
     /// Created lazily so the widget's context menu (rendered before launch
     /// finishes) can reference it without force-unwrapping nil.
-    private(set) lazy var bannerController = BannerController(store: store, settings: bannerSettings)
+    private(set) lazy var bannerController = BannerController(store: store, settings: bannerSettings, subtitles: subtitleController)
     private(set) lazy var expandedController = ExpandedPanelController(store: store)
 
     private var panel: LyricBarPanel!
@@ -84,6 +87,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.start()
 
         bannerController.start()
+        // Subtitle polling idles until a subtitle file is loaded; the first
+        // poll is what triggers macOS's QuickTime automation prompt.
+        subtitleController.startPolling()
 
         // LyricBar's widget lives behind every window, so a silent launch looks
         // like nothing happened. Greet the user the first time (and after,

@@ -54,6 +54,13 @@ final class BannerSettings: ObservableObject {
         }
     }
 
+    /// What the banner shows: the Music app's synced lyrics, or an external
+    /// subtitle file positioned by QuickTime Player.
+    enum Source: String, CaseIterable, Hashable {
+        case lyrics
+        case subtitles
+    }
+
     /// Test hook: ephemeral defaults suite for round-trip tests.
     nonisolated(unsafe) static var defaultsOverride: UserDefaults?
     private static var defaults: UserDefaults { defaultsOverride ?? .standard }
@@ -76,6 +83,9 @@ final class BannerSettings: ObservableObject {
     @Published var width: Width {
         didSet { Self.defaults.set(width.rawValue, forKey: "bannerWidth") }
     }
+    @Published var source: Source {
+        didSet { Self.defaults.set(source.rawValue, forKey: "bannerSource") }
+    }
     @Published var locked: Bool {
         didSet { Self.defaults.set(locked, forKey: "bannerLocked") }
     }
@@ -92,6 +102,7 @@ final class BannerSettings: ObservableObject {
         fontWeight = FontWeight(rawValue: Self.defaults.string(forKey: "bannerFontWeight") ?? "") ?? .semibold
         lyricColor = LyricColor(rawValue: Self.defaults.string(forKey: "bannerLyricColor") ?? "") ?? .white
         width = Width(rawValue: Self.defaults.string(forKey: "bannerWidth") ?? "") ?? .wide
+        source = Source(rawValue: Self.defaults.string(forKey: "bannerSource") ?? "") ?? .lyrics
         locked = Self.defaults.object(forKey: "bannerLocked") as? Bool ?? false
         showTranslation = Self.defaults.object(forKey: "bannerShowTranslation") as? Bool ?? true
     }

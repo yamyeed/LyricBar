@@ -32,6 +32,7 @@ struct BannerView: View {
     /// Observed directly so lyric arrivals and the variant counter render
     /// immediately instead of waiting for the next playback tick.
     @ObservedObject var lyrics: LyricsController
+    @ObservedObject var subtitles: SubtitleController
     @ObservedObject var settings: BannerSettings
     @ObservedObject var controller: BannerController
 
@@ -41,12 +42,24 @@ struct BannerView: View {
     /// Brief success feedback for the export menu item.
     @State private var exportSucceeded = false
 
+    /// True when the banner is currently showing the external-subtitle
+    /// source (a file is loaded and the user picked 字幕 mode).
+    private var isSubtitleMode: Bool {
+        settings.source == .subtitles && !subtitles.timeline.lines.isEmpty
+    }
+
     private var timeline: LyricTimeline {
-        lyrics.timeline(duration: store.snapshot.duration)
+        isSubtitleMode ? subtitles.timeline : lyrics.timeline(duration: store.snapshot.duration)
+    }
+
+    /// The position the timeline is looked up at — QuickTime for subtitles,
+    /// Music (plus the per-track lyric offset) otherwise.
+    private var displayPosition: Double {
+        isSubtitleMode ? subtitles.displayPosition : store.displayPosition + lyrics.offset
     }
 
     private var currentLine: BannerLine? {
-        timeline.line(at: store.displayPosition + lyrics.offset)
+        timeline.line(at: displayPosition)
     }
 
     private var nextLine: BannerLine? {
@@ -125,7 +138,7 @@ struct BannerView: View {
                         ForEach(words) { word in
                             KaraokeWord(
                                 word: word,
-                                position: store.displayPosition + lyrics.offset,
+                                position: displayPosition,
                                 fontSize: settings.fontSize,
                                 weight: settings.fontWeight.uiWeight,
                                 color: lyricColor
@@ -262,6 +275,22 @@ struct BannerView: View {
 
     private var menu: some View {
         Group {
+            Picker("显示", selection: $settings.source) {
+                Text("音乐歌词").tag(BannerSettings.Source.lyrics)
+                Text("视频字幕").tag(BannerSettings.Source.subtitles)
+            }
+            if settings.source == .subtitles {
+                Button(subtitles.fileURL == nil ? "选择字幕文件…" : "换字幕文件…") {
+                    subtitles.openFilePicker()
+                }
+                if case .failed(let reason) = subtitles.state {
+                    Button("字幕加载失败：\(reason)") {}
+                        .disabled(true)
+                } else if case .loaded(let name, let cues) = subtitles.state {
+                    Button("\(name)（\(cues) 条）") {}
+                        .disabled(true)
+                }
+            }
             Picker("布局", selection: $settings.layout) {
                 Text("单行").tag(BannerSettings.Layout.single)
                 Text("双行").tag(BannerSettings.Layout.double)
@@ -294,9 +323,16 @@ struct BannerView: View {
                 }
             }
             Divider()
-            Button("歌词提前 0.5s") { lyrics.adjustOffset(by: -0.5) }
-            Button("歌词延后 0.5s") { lyrics.adjustOffset(by: 0.5) }
-            Button("重置偏移") { lyrics.resetOffset() }
+            let offsetLabel = isSubtitleMode ? "字幕" : "歌词"
+            Button("\(offsetLabel)提前 0.5s") {
+                if isSubtitleMode { subtitles.adjustOffset(by: -0.5) } else { lyrics.adjustOffset(by: -0.5) }
+            }
+            Button("\(offsetLabel)延后 0.5s") {
+                if isSubtitleMode { subtitles.adjustOffset(by: 0.5) } else { lyrics.adjustOffset(by: 0.5) }
+            }
+            Button("重置偏移") {
+                if isSubtitleMode { subtitles.resetOffset() } else { lyrics.resetOffset() }
+            }
             Divider()
             Button(variantMenuTitle) {
                 lyrics.nextVariant(for: store.snapshot)

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **External subtitles for local video (v1)** — the banner can now ride
+  QuickTime Player instead of Music: pick an **SRT / WebVTT** file from the
+  new 显示 → 视频字幕 source and the banner renders it with the same
+  fades, second-line preview and per-file timing offset as lyrics. QuickTime
+  supplies the front document's position (AppleScript, first poll triggers
+  the standard automation prompt); cues hold until the next one so short
+  gaps never flicker. The expanded panel and translation for cues stay
+  lyrics-only for now — translation of cue text actually works already.
+  Browser video remains out of reach (no public position API).
 - **Banner appearance controls** — the banner menu gains **宽度** (紧凑 /
   标准 / 加宽, re-centered in place when changed) and a **文字样式**
   submenu with **字重** (常规→粗) and **颜色** (白/黄/粉/薄荷/天蓝) presets
