@@ -47,21 +47,55 @@ struct LyricTimeline: Equatable {
     /// estimate instead of sitting blank. The per-track offset nudges it.
     init(estimated rawLines: [String], duration: Double) {
         let text = rawLines.filter { !$0.isEmpty }
-        guard !text.isEmpty else {
-            self.lines = []
-            return
-        }
-        let intro = 3.0
-        let outro = 8.0
-        let span = max(duration - intro - outro, Double(text.count) * 2.0)
-        let step = span / Double(text.count)
+        let spread = Self.evenSpread(lineCount: text.count, duration: duration)
         var result: [BannerLine] = []
         for (index, line) in text.enumerated() {
-            let start = intro + step * Double(index)
-            let end = index + 1 < text.count ? start + step : start + step + outro
-            result.append(BannerLine(id: index, text: line, start: start, end: end, words: nil))
+            result.append(BannerLine(
+                id: index, text: line,
+                start: spread[index].start, end: spread[index].end,
+                words: nil
+            ))
         }
         self.lines = result
+    }
+
+    /// Even timing spread shared by the banner estimate and the big lyrics
+    /// view's estimated follow: `count` lines from a 3 s intro to an 8 s
+    /// lingering outro, each line held for `span / count`. With an unknown
+    /// duration every line still gets a sane 2 s slot.
+    static func evenSpread(lineCount: Int, duration: Double) -> [(start: Double, end: Double)] {
+        guard lineCount > 0 else { return [] }
+        let intro = 3.0
+        let outro = 8.0
+        let span = max(duration - intro - outro, Double(lineCount) * 2.0)
+        let step = span / Double(lineCount)
+        return (0..<lineCount).map { index in
+            let start = intro + step * Double(index)
+            let end = index + 1 < lineCount ? start + step : start + step + outro
+            return (start, end)
+        }
+    }
+
+    /// The estimated synced lines for plain, unsynced text — same spread the
+    /// banner uses, so the big lyrics view can highlight and follow along.
+    /// Paragraph gaps (empty lines) become untimed spacer entries: they never
+    /// highlight (`time` sits past every playback position) and the lyrics
+    /// view renders them as non-clickable gaps.
+    static func estimatedSyncedLines(from plain: [String], duration: Double) -> [LyricLine] {
+        let text = plain.filter { !$0.isEmpty }
+        guard !text.isEmpty else { return [] }
+        let spread = evenSpread(lineCount: text.count, duration: duration)
+        var result: [LyricLine] = []
+        var sungIndex = 0
+        for raw in plain {
+            if raw.isEmpty {
+                result.append(LyricLine(id: result.count, time: .infinity, text: ""))
+            } else {
+                result.append(LyricLine(id: result.count, time: spread[sungIndex].start, text: raw))
+                sungIndex += 1
+            }
+        }
+        return result
     }
 
     /// The timeline for a lyrics state: real timestamps when synced, the
@@ -87,5 +121,27 @@ struct LyricTimeline: Equatable {
               index + 1 < lines.count
         else { return nil }
         return lines[index + 1]
+    }
+}
+
+/// Cheap memo for the derived timeline. Consumers recompute on every
+/// playback tick (4 Hz) and on the banner's hover timer (6.7 Hz), but the
+/// timeline itself only changes when the lyrics state or the track duration
+/// does — the keyed memo turns those rebuilds into a compare-and-return.
+/// Main-thread only (all its consumers are).
+struct LyricTimelineMemo {
+    private var keyState: LyricsController.State?
+    private var keyDuration: Double = -1
+    private var cached = LyricTimeline.empty
+
+    mutating func timeline(for state: LyricsController.State, duration: Double) -> LyricTimeline {
+        if let keyState, keyState == state, keyDuration == duration {
+            return cached
+        }
+        let built = LyricTimeline(state: state, duration: duration)
+        keyState = state
+        keyDuration = duration
+        cached = built
+        return built
     }
 }

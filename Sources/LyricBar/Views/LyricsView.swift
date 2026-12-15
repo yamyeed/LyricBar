@@ -46,7 +46,14 @@ struct LyricsContent: View {
                 Text("No lyrics for this song")
             }
         case .plain(let lines):
-            PlainLyricsView(lines: lines, mode: mode)
+            // Unsynced text rides the same even-spread estimate as the
+            // banner: the view highlights and follows the (estimated)
+            // current line and every line is click-to-seek. Paragraph gaps
+            // survive as untimed spacer entries.
+            SyncedLyricsView(
+                lines: LyricTimeline.estimatedSyncedLines(from: lines, duration: store.snapshot.duration),
+                mode: mode
+            )
         case .synced(let lines):
             SyncedLyricsView(lines: lines, mode: mode)
         }
@@ -100,23 +107,32 @@ struct SyncedLyricsView: View {
                 Color.clear.frame(height: mode == .large ? 46 : 24).id(-1)
 
                 ForEach(lines) { line in
-                    let isActive = line.id == activeIndex
-                    Button {
-                        resumeFollow()
-                        // The line's lyric time maps back to playback time
-                        // through the same offset the lookup uses.
-                        store.seek(to: max(0, line.time - store.lyrics.offset))
-                    } label: {
-                        Text(line.text)
-                            .font(.system(size: fontSize, weight: .bold))
-                            .foregroundStyle(.white.opacity(isActive ? 1.0 : 0.34))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .scaleEffect(isActive ? 1.0 : 0.965, anchor: .leading)
-                            .contentShape(Rectangle())
+                    if line.text.isEmpty {
+                        // Paragraph gap from the plain-text estimate — a
+                        // silent, non-clickable spacer. Never highlights
+                        // (its time sits past every playback position).
+                        Color.clear
+                            .frame(height: mode == .large ? 12 : 7)
+                            .id(line.id)
+                    } else {
+                        let isActive = line.id == activeIndex
+                        Button {
+                            resumeFollow()
+                            // The line's lyric time maps back to playback time
+                            // through the same offset the lookup uses.
+                            store.seek(to: max(0, line.time - store.lyrics.offset))
+                        } label: {
+                            Text(line.text)
+                                .font(.system(size: fontSize, weight: .bold))
+                                .foregroundStyle(.white.opacity(isActive ? 1.0 : 0.34))
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .scaleEffect(isActive ? 1.0 : 0.965, anchor: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .id(line.id)
                     }
-                    .buttonStyle(.plain)
-                    .id(line.id)
                 }
 
                 Color.clear.frame(height: mode == .large ? 130 : 70).id(Int.max)
@@ -198,51 +214,6 @@ struct SyncedLyricsView: View {
             ],
             startPoint: .top,
             endPoint: .bottom
-        )
-    }
-}
-
-// MARK: - Plain (unsynced)
-
-struct PlainLyricsView: View {
-
-    let lines: [String]
-    var mode: WidgetSizeMode = .large
-
-    private var fontSize: CGFloat {
-        switch mode { case .large: return 19; case .wide: return 14; case .small: return 12 }
-    }
-
-    var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: mode == .large ? 14 : 9) {
-                Color.clear.frame(height: mode == .large ? 40 : 22)
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    if line.isEmpty {
-                        Color.clear.frame(height: 6)
-                    } else {
-                        Text(line)
-                            .font(.system(size: fontSize, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.82))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                Color.clear.frame(height: mode == .large ? 60 : 36)
-            }
-            .padding(.horizontal, mode == .large ? 24 : 14)
-        }
-        .mask(
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .black, location: 0.08),
-                    .init(color: .black, location: 0.9),
-                    .init(color: .clear, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
         )
     }
 }

@@ -37,7 +37,7 @@ struct BannerView: View {
     @State private var translations: [String: String] = [:]
 
     private var timeline: LyricTimeline {
-        LyricTimeline(state: store.lyrics.state, duration: store.snapshot.duration)
+        store.lyrics.timeline(duration: store.snapshot.duration)
     }
 
     private var currentLine: BannerLine? {
@@ -271,22 +271,27 @@ private struct KaraokeWord: View {
     let position: Double
     let fontSize: CGFloat
 
-    private enum WordState {
-        case past, active, future
-    }
-
-    private var state: WordState {
-        if position >= word.end { return .past }
-        if position >= word.start { return .active }
-        return .future
+    /// How far the word has been sung, 0…1. Playback ticks at 4 Hz, so the
+    /// value jumps in steps — the linear animation below eases between the
+    /// steps, which reads as a continuous Apple-Music-style fill.
+    private var fill: CGFloat {
+        guard word.end > word.start else { return position >= word.end ? 1 : 0 }
+        return min(1, max(0, CGFloat((position - word.start) / (word.end - word.start))))
     }
 
     var body: some View {
         Text(word.text)
             .font(.system(size: fontSize, weight: .semibold))
-            .foregroundStyle(.white.opacity(state == .future ? 0.4 : 1.0))
-            .scaleEffect(state == .active ? 1.08 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: state)
+            .foregroundStyle(.white.opacity(0.42))
+            .overlay(alignment: .leading) {
+                Text(word.text)
+                    .font(.system(size: fontSize, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .mask(alignment: .leading) {
+                        Rectangle().scaleEffect(x: fill, anchor: .leading)
+                    }
+            }
+            .animation(.linear(duration: 0.26), value: fill)
     }
 }
 

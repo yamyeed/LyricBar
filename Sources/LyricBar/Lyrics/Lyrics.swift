@@ -37,6 +37,14 @@ final class LyricsController: ObservableObject {
     /// they're sung; negative = earlier. Persisted per persistent ID.
     @Published private(set) var offset: TimeInterval = 0
 
+    private var timelineMemo = LyricTimelineMemo()
+
+    /// The banner timeline for the current state — rebuilt only when the
+    /// state or duration actually changes, not on every playback tick.
+    func timeline(duration: Double) -> LyricTimeline {
+        timelineMemo.timeline(for: state, duration: duration)
+    }
+
     private var loadedForID: String?
     private var currentTask: Task<Void, Never>?
 

@@ -124,6 +124,34 @@ final class LyricBarTests: XCTestCase {
         XCTAssertTrue(LyricTimeline(state: .instrumental, duration: 100).lines.isEmpty)
     }
 
+    func testEstimatedSyncedLinesMatchBannerSpread() {
+        // The big lyrics view and the banner must agree on the estimate.
+        let plain = ["one", "", "two", "three"]
+        let lines = LyricTimeline.estimatedSyncedLines(from: plain, duration: 113)
+        XCTAssertEqual(lines.count, 4, "the paragraph gap is kept as a spacer entry")
+        let banner = LyricTimeline(estimated: plain, duration: 113)
+        XCTAssertEqual(lines[0].time, banner.lines[0].start, accuracy: 0.001)
+        XCTAssertEqual(lines[2].time, banner.lines[1].start, accuracy: 0.001)
+        XCTAssertEqual(lines[3].time, banner.lines[2].start, accuracy: 0.001)
+    }
+
+    func testEstimatedSyncedLinesGapNeverHighlights() {
+        let lines = LyricTimeline.estimatedSyncedLines(from: ["one", "", "two"], duration: 113)
+        XCTAssertEqual(lines[1].text, "")
+        XCTAssertFalse(lines[1].time.isFinite, "gap time sits past every playback position")
+        XCTAssertEqual(lines[0].id, 0)
+        XCTAssertEqual(lines[2].id, 2, "ids stay unique and sequential across gaps")
+        XCTAssertTrue(LyricTimeline.estimatedSyncedLines(from: ["", ""], duration: 50).isEmpty)
+    }
+
+    func testEvenSpreadMath() {
+        let spread = LyricTimeline.evenSpread(lineCount: 3, duration: 113)
+        XCTAssertEqual(spread.count, 3)
+        XCTAssertEqual(spread[0].start, 3.0, accuracy: 0.001)
+        XCTAssertEqual(spread[2].end, 113.0, accuracy: 0.001)
+        XCTAssertTrue(LyricTimeline.evenSpread(lineCount: 0, duration: 100).isEmpty)
+    }
+
     // MARK: - LRC
 
     func testParseLRCTimestamps() {

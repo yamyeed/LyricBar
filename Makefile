@@ -1,5 +1,5 @@
 APP_NAME    = LyricBar
-VERSION     = 0.1.0
+VERSION     = 0.1.4
 BUILD       = 1
 BUILD_DIR   = .build/release
 APP_DIR     = build/$(APP_NAME).app
@@ -10,13 +10,17 @@ LSREGISTER  = /System/Library/Frameworks/CoreServices.framework/Frameworks/Launc
 # sandboxes); harmless in a normal terminal.
 SWIFTPM_FLAGS = --manifest-cache local --cache-path .swiftpm-cache --disable-sandbox
 
-.PHONY: all build icon app register install run zip clean
+.PHONY: all build test icon app register install run zip clean
 
 all: app
 
 ## Compile the app (release).
 build:
 	swift build -c release $(SWIFTPM_FLAGS)
+
+## Run the SwiftPM unit tests.
+test:
+	swift test $(SWIFTPM_FLAGS)
 
 ## Build the .icns from the iconset (uses macOS's iconutil).
 icon: build/AppIcon.icns

@@ -14,6 +14,23 @@
   blank — lines are spread evenly across the track and rotate with
   playback (the per-track offset nudges the estimate too). Banner
   visibility uses the same timeline, so unsynced songs stay visible.
+- **Plain lyrics now follow in the big view too**: the same even-spread
+  estimate drives the expanded panel and widget lyrics mode — the estimated
+  current line highlights, the list follows it, and every line is
+  click-to-seek. Paragraph gaps survive as untimed spacers (the old static
+  plain-lyrics list is gone).
+- **Karaoke fill is progressive**: banner word-timing now lights each word
+  with a left-to-right fill (Apple Music style) instead of an abrupt
+  opacity flip; playback's 4 Hz ticks are eased into a continuous sweep.
+- **Perf — timeline memoized**: the banner rebuilt its whole lyric timeline
+  on every playback tick (4 Hz) and again on the hover timer (6.7 Hz),
+  including re-spreading the plain-text estimate each time. The timeline is
+  now cached in `LyricsController` and only rebuilt when the state or the
+  track duration actually changes.
+- `make test` target added; `make app` no longer stamps the stale 0.1.0
+  version (now 0.1.4). README rewritten for LyricBar — real menus, real
+  `lyricbar://` commands, real cache paths and bundle id (it still spoke
+  Rota's install steps and `rota://` scheme).
 
 ## 0.1.3 — 2026-12-14
 

@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="design/logo.png" width="128" alt="Rota icon" />
+  <img src="design/logo.png" width="128" alt="LyricBar icon" />
 </p>
 
 <h1 align="center">LyricBar</h1>
 
 <p align="center">
-  macOS Apple Music 歌词悬浮窗 — 单/双行横幅、逐句同步、玻璃质感。<br/>
+  macOS Apple Music 歌词悬浮窗 — 单/双行横幅、逐字卡拉 OK、玻璃质感。<br/>
   Fork of <a href="https://github.com/aalemoro/Rota">Rota</a> (MIT) © Alessandro Gaudio
 </p>
 
@@ -14,233 +14,201 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-15%2B-blue?logo=apple" alt="macOS 14+" />
+  <img src="https://img.shields.io/badge/macOS-15%2B-blue?logo=apple" alt="macOS 15+" />
   <img src="https://img.shields.io/badge/Swift-5.9-orange?logo=swift" alt="Swift 5.9" />
   <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT" />
 </p>
 
-<p align="center">
-  🌐 <a href="https://aalemoro.github.io/Rota/"><strong>aalemoro.github.io/Rota</strong></a>
-</p>
-
 ---
 
 <p align="center">
-  <img src="docs/player.png" width="340" alt="Rota player" />
+  <img src="docs/player.png" width="340" alt="LyricBar player" />
   &nbsp;&nbsp;
-  <img src="docs/lyrics.png" width="340" alt="Rota lyrics mode" />
+  <img src="docs/lyrics.png" width="340" alt="LyricBar lyrics mode" />
 </p>
 
-<p align="center">
-  <img src="docs/size-large-idle.png" width="230" alt="Large widget at rest" />
-  &nbsp;
-  <img src="docs/size-medium.png" width="230" alt="Medium widget" />
-  &nbsp;
-  <img src="docs/size-small.png" width="115" alt="Small widget" />
-</p>
-<p align="center"><em>Three native sizes. At rest, every one of them is pure album art — controls fade in on hover.</em></p>
-
-**Rota** puts a small, beautiful now-playing widget on your desktop. The album
-cover fills the whole card, melting into frosted glass behind the controls —
-and one click flips it into a karaoke-style **synced lyrics** view. It floats
-above your windows (or below, your call), follows you across Spaces, and stays
-out of the Dock.
+**LyricBar** 在桌面上放一张正在播放的专辑卡片，旁边浮着一条**歌词横幅**——
+跟着播放逐句点亮，有 AMLL TTML 数据时逐字卡拉 OK。横幅锁定时鼠标穿透，
+悬停解锁拖动；暂停 5 秒自动隐去，音乐响起即刻回来。
 
 ## ✨ Features
 
-- 🎨 **Artwork-first design** — the cover *is* the interface, with a progressive
-  blur and scrim exactly like Apple Music's MiniPlayer. At rest it shows
-  *only* the album art; every control fades in on hover.
-- 🧩 **Gallery widget included** — a real WidgetKit widget (*Rota → Now
-  Playing*) you add from right-click on the desktop → **Edit Widgets**, in
-  three sizes with working transport buttons.
-- 🎛 **Full transport** — play/pause, next/previous, a draggable seek bar with
-  elapsed/remaining time, shuffle and repeat (off → all → one).
-- 🎤 **Synced lyrics** — line-by-line highlighting that scrolls with the song,
-  via the free [LRCLIB](https://lrclib.net) database. Click any line to jump
-  there. Falls back to plain lyrics when no synced version exists.
-- ⭐ **Favourite** the current song without touching the Music app.
-- 🔊 **Volume** control tucked into the hover toolbar.
-- 🖥 **A true desktop widget** — it sits just above your wallpaper, under your
-  windows, exactly like macOS's own widgets. Hit 📌 to float it above
-  everything instead. Visible on every Space either way.
-- 🧊 **Static, like a real widget** — its position is locked by default so a
-  stray drag never moves it. Relocate with **⌘-drag**, the menu, or
-  `rota://move`.
-- ⌨️ **Keyboard shortcuts** — click the widget, then:
-  `space` play/pause · `←`/`→` previous/next · `↑`/`↓` volume · `L` lyrics ·
-  `F` favourite · `esc` close lyrics / hide.
-- 📐 **Three official widget sizes** — small, medium and large (the same
-  footprints as macOS's own widgets), switched from the right-click menu.
-  Drag the widget and it **snaps into the native widget grid**.
-- 🖼 **Covers always load** — local artwork first; if a streaming track
-  exposes none, Rota resolves it from Apple's catalogue automatically.
-- 👻 **Alive even when Music is closed** — the widget keeps showing the last
-  album cover; hover reveals a Resume button that reopens Music and picks up
-  where you left off, in one click.
-- 🫥 **Chrome-free, like a real widget** — no Dock icon, no menu bar item, no
-  window buttons. Everything lives in the right-click menu; launch Rota
-  again (Spotlight) to bring the widget back after hiding it.
-- 🪶 **Native and tiny** — pure Swift + SwiftUI, zero third-party dependencies,
-  no Electron, ~2 MB on disk.
+- 🎤 **歌词横幅** — 单/双行悬浮条，玻璃（HUD vibrancy）或全透明背景；锁定时
+  鼠标穿透，悬停出现解锁胶囊，解锁后拖动定位，暂停 5 秒或无歌词时淡出。
+- 🀄 **逐字卡拉 OK** — 优先从 [AMLL TTML 数据库](https://api.amll.dev)（Apple
+  Music 同款逐字时间轴）取词，每个字随演唱从左到右填充；没有 TTML 时退回
+  [LRCLIB](https://lrclib.net) 的逐行 LRC。
+- 📜 **本地歌词优先** — 把 `.lrc` 丢进
+  `~/Library/Application Support/LyricBar/Lyrics`，立即生效、胜过一切在线源。
+- 🎚 **逐轨时间微调** — 歌词快了/慢了半秒？横幅右键菜单一键 ±0.5s，按歌曲记忆。
+- 🈯 **设备端翻译** — 第二行可切换为当前句的翻译（macOS 系统翻译框架，
+  全程离线）。
+- 📃 **展开歌词面板** — 完整歌词列表随播放自动滚动（手动滚动后 2.5 秒接回），
+  点任意句跳转播放。
+- 🎛 **完整播放控制** — 播放/暂停、上/下一首、可拖动进度条、随机与循环
+  （关闭 → 全部 → 单曲）。
+- ⭐ **收藏** — 不用碰 Music app 就能 ⭐ 当前歌曲。
+- 🔊 **音量** — 收进悬停工具栏。
+- 🖥 **真正的桌面小组件** — 默认贴在壁纸之上、窗口之下，与 macOS 自家小组件
+  同层；点 📌 可悬浮在所有窗口上。两种模式都跨 Space 可见。
+- ⌨️ **键盘快捷键** — 点击小组件后：
+  `space` 播放/暂停 · `←`/`→` 上/下一首 · `↑`/`↓` 音量 · `L` 歌词 ·
+  `F` 收藏 · `esc` 关歌词 / 隐藏。
+- 📐 **三种官方尺寸** — small / medium / large，与 macOS 自家小组件同规格，
+  右键菜单切换。
+- 🖼 **封面总能加载** — 先取本地封面；流媒体曲目没有时自动问 Apple 目录。
+- 👻 **Music 关了也活着** — 小组件保留最后一首歌的封面；悬停出现 Resume 按钮，
+  一键唤回 Music 接着放。
+- 🫥 **零打扰** — 无 Dock 图标、无菜单栏、无窗口按钮。一切都在右键菜单里；
+  藏了之后从 Spotlight 再开一次 LyricBar 即可唤回。
+- 🪶 **原生小巧** — 纯 Swift + SwiftUI，零第三方依赖，无 Electron，约 2 MB。
 
 ## 📦 Install
 
-> Rota controls the **Music app**, so it works with your Apple Music
-> subscription *and* with a local library. Nothing to sign into.
+> LyricBar 控制 **Music app**，Apple Music 订阅和本地曲库都能用。无需登录。
 
-### Option 1 — Download the app (easiest)
-
-1. Grab **`Rota-x.y.z-macOS.zip`** from the
-   [latest release](https://github.com/aalemoro/Rota/releases/latest).
-2. Unzip it and drag **Rota.app** into **Applications**.
-3. First launch: **right-click → Open** (the build is ad-hoc signed, so macOS
-   asks once). Alternatively, clear the quarantine flag yourself:
-
-   ```bash
-   # Tells Gatekeeper you trust the app you just downloaded
-   xattr -dr com.apple.quarantine /Applications/Rota.app
-   ```
-
-4. Click **Allow** when macOS asks if Rota may control Music. Done. 🎉
-
-### Option 2 — Homebrew
+需要 Command Line Tools（`xcode-select --install`）。没有 Xcode 工程、
+无需签名配置——就是一个普通的 Swift package：
 
 ```bash
-# --no-quarantine spares the right-click → Open dance (the build is ad-hoc signed)
-brew install --cask aalemoro/tap/rota --no-quarantine
-```
+# 1. 拿到代码
+git clone <本仓库地址>
+cd LyricBar
 
-### Option 3 — One command
-
-Builds from source and installs into Applications automatically:
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/aalemoro/Rota/main/scripts/install.sh)"
-```
-
-### Option 4 — Build from source
-
-Requires Apple's Command Line Tools (`xcode-select --install`). No Xcode
-project, no signing setup — it's a plain Swift package:
-
-```bash
-# 1. Get the code
-git clone https://github.com/aalemoro/Rota.git
-cd Rota
-
-# 2. Compile and assemble Rota.app into ./build
+# 2. 编译并在 ./build 组装 LyricBar.app
 make app
 
-# 3. Copy it into /Applications (falls back to ~/Applications)
+# 3. 装进 /Applications（失败则退回 ~/Applications）
 make install
 
-# — or just build & launch it in place:
+# — 或者就地构建并启动：
 make run
 ```
 
-Other useful targets:
+其他常用 target：
 
 ```bash
-make zip     # package build/Rota-x.y.z-macOS.zip for distribution
-make clean   # remove all build products
+make zip     # 打包 build/LyricBar-x.y.z-macOS.zip 用于分发
+make test    # SwiftPM 单元测试
+make clean   # 清掉全部构建产物
 ```
 
-## 🕹 Using Rota
+首次启动：**右键 → 打开**（ad-hoc 签名，macOS 会问一次）。之后在 macOS 询问
+"LyricBar 想控制 Music" 时点 **允许**。🎉
+
+## 🕹 Using LyricBar
 
 | You want to… | Do this |
 |---|---|
-| Change size | Right-click → **Widget Size** → Small / Medium / Large |
-| Move the widget | Drag it — it snaps into the native widget grid (lock it from the menu; ⌘-drag still works when locked) |
-| See the controls | Hover the widget — at rest it's pure album art |
-| Lyrics mode | Hover → 💬 button, or press `L`, or right-click → *Show Lyrics* |
-| Jump inside a song | Drag the seek bar, or click a lyrics line |
-| Bring it above your windows | Hover → 📌 pin (click again to send it back to the desktop) |
-| Hide / bring back | Right-click → *Hide Rota* (or `esc`) · open **Rota** from Spotlight to bring it back |
-| Start at login | Right-click → *Start at Login* (on by default after first launch) |
+| 看歌词横幅 | 右键 → **Show Lyrics Banner**（或 `lyricbar://banner`） |
+| 横幅换位置 | 悬停 → 点解锁胶囊 → 拖动 → 菜单里重新锁定 |
+| 歌词快了/慢了 | 横幅右键 → 歌词提前/延后 0.5s（按歌曲记忆） |
+| 看翻译 | 横幅右键 → **第二行显示翻译** |
+| 完整歌词列表 | 右键 → **Open Lyrics Panel**（或 `lyricbar://expand`） |
+| 用自己的 LRC | 丢进 `~/Library/Application Support/LyricBar/Lyrics/` → 右键 → 打开歌词文件夹 |
+| 换尺寸 | 右键 → **Widget Size** → Small / Medium / Large |
+| 移动小组件 | 拖动（默认锁定，⌘-drag 或菜单解锁） |
+| 悬浮在最上层 | 悬停 → 📌 固定（再点回到桌面层） |
+| 开机自启 | 右键 → **Launch at Login**（隐形启动，Music 打开后才出现） |
+| Music 退出就退出 | 右键 → **Quit when Music quits**（默认开启） |
+| 隐藏 / 唤回 | 右键 → **Hide LyricBar**（或 `esc`）· Spotlight 再开一次 LyricBar |
 
-### ⚡ Scripting (`rota://` URLs)
+### ⚡ Scripting (`lyricbar://` URLs)
 
-Rota answers to URL commands, so you can wire it into Raycast, Shortcuts,
-aliases — anything that can `open` a URL:
+LyricBar 支持 URL 指令，可以接进 Raycast、Shortcuts、shell alias——
+任何能 `open` URL 的地方：
 
 ```bash
-open "rota://playpause"   # toggle playback        rota://next · rota://previous
-open "rota://lyrics"      # open lyrics mode       rota://player closes it
-open "rota://toggle"      # show / hide the widget rota://favorite ⭐ the song
-open "rota://dump"        # write player state to /tmp/rota_state.json (JSON)
-open "rota://snapshot"    # save a PNG of the widget to /tmp/rota_snapshot.png
-open "rota://move?corner=topleft&margin=40"   # park it in a corner
-open "rota://move?x=60&y=80"                  # or at exact coordinates
+open "lyricbar://playpause"  # 播放/暂停            lyricbar://next · lyricbar://previous
+open "lyricbar://lyrics"     # 打开歌词模式          lyricbar://player 关闭
+open "lyricbar://banner"     # 显示/隐藏歌词横幅      lyricbar://banner-show · lyricbar://banner-hide
+open "lyricbar://expand"     # 展开歌词面板          lyricbar://collapse 收起
+open "lyricbar://toggle"     # 显示/隐藏小组件        lyricbar://show · lyricbar://hide
+open "lyricbar://favorite"   # ⭐ 收藏当前歌曲
+open "lyricbar://dump"       # 播放器状态写入 /tmp/lyricbar_state.json (JSON)
+open "lyricbar://snapshot"   # 小组件截图存到 /tmp/lyricbar_snapshot.png
+open "lyricbar://move?corner=topleft&margin=40"   # 停到角落
+open "lyricbar://move?x=60&y=80"                  # 或精确坐标
 ```
 
 ## 🔒 Privacy & permissions
 
-- Rota needs **one** permission: *Automation → Music* (macOS asks on first
-  launch). That's how it reads what's playing and presses play for you.
-- Lyrics lookups send only **title, artist, album and duration** to
-  [LRCLIB](https://lrclib.net) over HTTPS — no account, no keys, no tracking.
-  Results are cached locally in `~/Library/Caches/Rota`.
-- When a streaming track has no local artwork, Rota asks Apple's public
-  **iTunes Search API** for the cover (artist + album only, HTTPS).
-- Nothing else ever leaves your Mac. No analytics, no other network calls.
+- LyricBar 只需要**一个**权限：*Automation → Music*（首次启动时 macOS 询问）。
+  这是它读取播放状态、帮你按播放键的通道。
+- 歌词查询只在本地与缓存都没有匹配时，把**歌名、歌手、专辑、时长**经 HTTPS
+  发给 [AMLL 歌词库](https://api.amll.dev)与 [LRCLIB](https://lrclib.net) —
+  无账号、无密钥、无追踪。结果缓存在 `~/Library/Caches/LyricBar`。
+- 流媒体曲目没有封面时，向 Apple 公开的 **iTunes Search API** 问封面
+  （只发歌手 + 专辑，HTTPS）。
+- 翻译走 macOS 系统翻译框架，**完全离线**。
+- 除此之外什么都不会离开你的 Mac。无分析、无其他网络请求。
 
-If you denied the permission by accident:
-**System Settings → Privacy & Security → Automation → Rota → enable Music** —
-or run:
+权限不小心拒绝了？
+**System Settings → Privacy & Security → Automation → LyricBar → 勾选 Music** —
+或运行：
 
 ```bash
-# Resets the Automation permission so macOS asks again
-tccutil reset AppleEvents io.github.aalemoro.rota
+# 重置 Automation 权限，让 macOS 重新询问
+tccutil reset AppleEvents app.lyricbar.macos
 ```
 
 ## 🛠 How it works
 
-- **UI** — SwiftUI inside a borderless, non-activating `NSPanel` (that's why
-  clicking the widget never steals focus from the app you're working in).
-- **Playback bridge** — a compiled `NSAppleScript` bridge to the Music app:
-  one round-trip per second returns the full player state, and distributed
-  notifications (`com.apple.Music.playerInfo`) make track changes feel
-  instant. The same battle-tested approach used by long-standing third-party
-  mini players — no MusicKit authorization flows, no private APIs.
-- **Lyrics** — `[mm:ss.xx]`-timestamped LRC parsing with a small scorer that
-  matches the right edit of a song by duration, plus an on-disk cache.
+- **UI** — SwiftUI 装在无边框、不激活的 `NSPanel` 里（点小组件不会抢走你
+  当前应用的焦点）。
+- **Playback bridge** — 编译好的 `NSAppleScript` 桥接 Music app：每秒一次
+  完整状态往返，`com.apple.Music.playerInfo` 分布式通知让切歌即时生效。
+  长期第三方 mini player 验证过的路子——无 MusicKit 授权流程、无私有 API。
+- **Lyrics** — 本地 LRC → 磁盘缓存 → AMLL TTML（逐字）→ LRCLIB 精确匹配 →
+  LRCLIB 模糊搜索，五级来源；只从纯文本歌词时按曲长均摊出估算时间轴，
+  横幅和大歌词视图照常滚动。
 
 ```
-Sources/Rota
-├── main.swift              app entry
-├── AppDelegate.swift       floating panel, menu bar, shortcuts
-├── Player
-│   ├── MusicBridge.swift   Apple Events bridge (state, commands, artwork)
-│   └── PlayerStore.swift   observable state, polling, optimistic actions
-├── Lyrics
-│   └── Lyrics.swift        LRCLIB client, LRC parser, disk cache
-└── Views
-    ├── RootView.swift      shell, background, hover chrome, empty states
-    ├── PlayerView.swift    title row, seek bar, transport controls
-    └── LyricsView.swift    synced karaoke view / plain fallback
+Sources/LyricBar
+├── main.swift                    app 入口
+├── AppDelegate.swift             面板编排、lyricbar:// 路由、快捷键
+├── Player/
+│   ├── MusicBridge.swift         Apple Events 桥（状态、指令、封面）
+│   ├── PlayerStore.swift         可观察状态、轮询、乐观更新
+│   └── ITunesArtwork.swift       Apple 目录封面回源
+├── Lyrics/
+│   ├── Lyrics.swift              LRCLIB 客户端、LRC 解析、磁盘缓存
+│   ├── AMLLService.swift         AMLL TTML 数据库客户端
+│   ├── TTML.swift                TTML 解析（逐字时间轴、翻译/背景轨跳过）
+│   ├── LocalLyrics.swift         本地 LRC 库
+│   └── LyricTimeline.swift       横幅时间线（逐行/估算）、memo 缓存
+├── Banner/
+│   ├── BannerPanel.swift         悬浮横幅面板（穿透、悬停、淡入淡出）
+│   ├── ExpandedPanel.swift       展开歌词面板
+│   └── BannerSettings.swift      布局/背景/字号持久化
+└── Views/
+    ├── RootView.swift            外壳、背景、悬停 chrome、空状态
+    ├── PlayerView.swift          标题行、进度条、传输控制
+    ├── BannerView.swift          横幅内容（卡拉 OK 填充、翻译、右键菜单）
+    └── LyricsView.swift          同步卡拉 OK 大视图 / 估算跟随
 ```
 
 ## 🩹 Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| "Music isn't running" card | Click **Open Music** — Rota never launches Music behind your back |
-| Controls do nothing | Grant the Automation permission (see above) |
-| No lyrics for a song | LRCLIB simply may not have them — the words view falls back or tells you |
-| "Rota can't be opened" on first launch | Right-click → **Open**, or the `xattr` command in the install section |
-| Widget vanished | Open **Rota** from Spotlight / Launchpad — the widget pops right back |
+| "Music isn't running" 卡片 | 点 **Open Music** — LyricBar 绝不会在背后拉起 Music |
+| 控制没反应 | 授予 Automation 权限（见上） |
+| 这首歌没歌词 | AMLL/LRCLIB 可能确实没有 — 大歌词视图会回退或提示；也可以放一份自己的 LRC |
+| 歌词对不上拍 | 横幅右键 → 歌词提前/延后 0.5s |
+| "LyricBar can't be opened" 首次启动 | 右键 → **打开**，或用安装一节的 `xattr` 命令 |
+| 小组件不见了 | 从 Spotlight / 启动台再开一次 **LyricBar** — 它会立刻回来 |
 
 ## 🗺 Roadmap
 
-- 📱 iOS companion widget (WidgetKit + App Intents)
-- 🟢 Spotify as a second, auto-detected source
-- 🖼 Notarized DMG releases
-- 🏪 Mac App Store build (sandbox + scripting-targets entitlement)
+- 🔍 歌词手动重搜 — 匹配错了（翻唱/现场版）时从横幅里换个来源
+- 📤 导出 — 把当前匹配的 TTML/LRC 存进本地歌词库，离线可用
+- 🎨 横幅外观 — 字重、颜色、每行最大宽度
+- 🖼 Notarized DMG 发布
 
 ## 📄 License
 
-[MIT](LICENSE) © 2026 Alessandro Gaudio.
-Album artwork belongs to its copyright holders. Lyrics data courtesy of
-[LRCLIB](https://lrclib.net).
+[MIT](LICENSE) © 2026 Alessandro Gaudio（Rota 上游）与 LyricBar 贡献者。
+专辑封面版权归各自版权方所有。歌词数据来自
+[LRCLIB](https://lrclib.net) 与 [AMLL TTML 数据库](https://github.com/Steve-xmh/applemusic-like-lyrics)。
