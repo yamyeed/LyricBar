@@ -41,6 +41,43 @@ struct LyricTimeline: Equatable {
         self.lines = result
     }
 
+    /// Builds a timeline from unsynced plain text: without timestamps
+    /// there's nothing real to sync to, so lines are spread evenly across
+    /// the track (short intro, lingering outro) and the banner follows the
+    /// estimate instead of sitting blank. The per-track offset nudges it.
+    init(estimated rawLines: [String], duration: Double) {
+        let text = rawLines.filter { !$0.isEmpty }
+        guard !text.isEmpty else {
+            self.lines = []
+            return
+        }
+        let intro = 3.0
+        let outro = 8.0
+        let span = max(duration - intro - outro, Double(text.count) * 2.0)
+        let step = span / Double(text.count)
+        var result: [BannerLine] = []
+        for (index, line) in text.enumerated() {
+            let start = intro + step * Double(index)
+            let end = index + 1 < text.count ? start + step : start + step + outro
+            result.append(BannerLine(id: index, text: line, start: start, end: end, words: nil))
+        }
+        self.lines = result
+    }
+
+    /// The timeline for a lyrics state: real timestamps when synced, the
+    /// even estimate for plain text, nothing otherwise. This is the single
+    /// source both the banner view and its visibility fade consult.
+    init(state: LyricsController.State, duration: Double) {
+        switch state {
+        case .synced(let lines):
+            self.init(parsed: lines)
+        case .plain(let lines):
+            self.init(estimated: lines, duration: duration)
+        default:
+            self.init(lines: [])
+        }
+    }
+
     func line(at position: Double) -> BannerLine? {
         lines.last(where: { position >= $0.start && position < $0.end })
     }

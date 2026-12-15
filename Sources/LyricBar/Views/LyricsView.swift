@@ -70,6 +70,15 @@ struct SyncedLyricsView: View {
     let lines: [LyricLine]
     var mode: WidgetSizeMode = .large
 
+    // Auto-follow. `scrollID` drives the scroll view through the declarative
+    // `scrollPosition(id:)` API — `ScrollViewReader.scrollTo` silently no-ops
+    // in the hosted panels on macOS, which is why lyrics used to stick.
+    // `followPaused` hands control to the user while they scroll by hand and
+    // auto-follow resumes shortly after they let go.
+    @State private var scrollID: Int?
+    @State private var followPaused = false
+    @State private var resumeTask: Task<Void, Never>?
+
     private var fontSize: CGFloat {
         switch mode { case .large: return 23; case .wide: return 15; case .small: return 12.5 }
     }
@@ -81,51 +90,102 @@ struct SyncedLyricsView: View {
     }
 
     private var activeIndex: Int? {
-        let now = store.displayPosition + 0.35
+        let now = store.displayPosition + store.lyrics.offset + 0.35
         return lines.last(where: { $0.time <= now })?.id
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: lineSpacing) {
-                    Color.clear.frame(height: mode == .large ? 46 : 24).id(-1)
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: lineSpacing) {
+                Color.clear.frame(height: mode == .large ? 46 : 24).id(-1)
 
-                    ForEach(lines) { line in
-                        let isActive = line.id == activeIndex
-                        Button {
-                            store.seek(to: line.time)
-                        } label: {
-                            Text(line.text)
-                                .font(.system(size: fontSize, weight: .bold))
-                                .foregroundStyle(.white.opacity(isActive ? 1.0 : 0.34))
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .scaleEffect(isActive ? 1.0 : 0.965, anchor: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .id(line.id)
+                ForEach(lines) { line in
+                    let isActive = line.id == activeIndex
+                    Button {
+                        resumeFollow()
+                        // The line's lyric time maps back to playback time
+                        // through the same offset the lookup uses.
+                        store.seek(to: max(0, line.time - store.lyrics.offset))
+                    } label: {
+                        Text(line.text)
+                            .font(.system(size: fontSize, weight: .bold))
+                            .foregroundStyle(.white.opacity(isActive ? 1.0 : 0.34))
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .scaleEffect(isActive ? 1.0 : 0.965, anchor: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .id(line.id)
+                }
 
-                    Color.clear.frame(height: mode == .large ? 130 : 70).id(Int.max)
-                }
-                .padding(.horizontal, sidePadding)
-                .animation(.spring(response: 0.45, dampingFraction: 0.9), value: activeIndex)
+                Color.clear.frame(height: mode == .large ? 130 : 70).id(Int.max)
             }
-            .onChange(of: activeIndex) { index in
-                guard let index else { return }
+            .padding(.horizontal, sidePadding)
+            .animation(.spring(response: 0.45, dampingFraction: 0.9), value: activeIndex)
+            .scrollTargetLayout()
+        }
+        .scrollPosition(id: $scrollID, anchor: UnitPoint(x: 0, y: 0.33))
+        .onScrollPhaseChange { oldPhase, newPhase in
+            switch newPhase {
+            case .tracking, .interacting, .decelerating:
+                pauseFollow()
+            case .idle:
+                if isUserPhase(oldPhase) { scheduleFollowResume() }
+            default:
+                break
+            }
+        }
+        .onChange(of: activeIndex) { _, newIndex in
+            guard let newIndex, !followPaused else { return }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.92)) {
+                scrollID = newIndex
+            }
+        }
+        .onChange(of: lines) { _, _ in
+            // New track: drop any stale scroll target and catch up at once.
+            resumeFollow()
+            scrollID = activeIndex
+        }
+        .onAppear {
+            scrollID = activeIndex
+        }
+        .mask(edgeFade)
+    }
+
+    private func isUserPhase(_ phase: ScrollPhase) -> Bool {
+        switch phase {
+        case .tracking, .interacting, .decelerating: return true
+        default: return false
+        }
+    }
+
+    private func pauseFollow() {
+        followPaused = true
+        resumeTask?.cancel()
+        resumeTask = nil
+    }
+
+    private func resumeFollow() {
+        followPaused = false
+        resumeTask?.cancel()
+        resumeTask = nil
+    }
+
+    /// After the user scrolls by hand, wait a beat, then catch back up to
+    /// the singing line.
+    private func scheduleFollowResume() {
+        resumeTask?.cancel()
+        resumeTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            followPaused = false
+            if let index = activeIndex {
                 withAnimation(.spring(response: 0.55, dampingFraction: 0.92)) {
-                    proxy.scrollTo(index, anchor: UnitPoint(x: 0, y: 0.33))
-                }
-            }
-            .onAppear {
-                if let index = activeIndex {
-                    proxy.scrollTo(index, anchor: UnitPoint(x: 0, y: 0.33))
+                    scrollID = index
                 }
             }
         }
-        .mask(edgeFade)
     }
 
     private var edgeFade: some View {

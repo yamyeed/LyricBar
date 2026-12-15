@@ -90,6 +90,40 @@ final class LyricBarTests: XCTestCase {
         XCTAssertNil(timeline.line(after: last!))
     }
 
+    // MARK: - Estimated timeline (plain, unsynced lyrics)
+
+    func testEstimatedTimelineFromPlainLines() {
+        // 3 non-empty lines spread across [3, 113 - 8]; empty lines skipped.
+        let timeline = LyricTimeline(estimated: ["", "one", "two", "three"], duration: 113)
+        XCTAssertEqual(timeline.lines.count, 3)
+        XCTAssertEqual(timeline.lines[0].start, 3.0, accuracy: 0.001)
+        XCTAssertEqual(timeline.lines[1].start, 37.0, accuracy: 0.001)
+        XCTAssertEqual(timeline.lines[2].start, 71.0, accuracy: 0.001)
+        XCTAssertEqual(timeline.lines[2].end, 113.0, accuracy: 0.001, "the last line lingers to the track end")
+        XCTAssertEqual(timeline.line(at: 10)?.text, "one")
+        XCTAssertEqual(timeline.line(at: 40)?.text, "two")
+        XCTAssertEqual(timeline.line(after: timeline.lines[0])?.text, "two")
+        XCTAssertNil(timeline.line(at: 2.9))
+    }
+
+    func testEstimatedTimelineUnknownDuration() {
+        // Without a duration each line still gets a sane 2 s slot.
+        let timeline = LyricTimeline(estimated: ["a", "b"], duration: 0)
+        XCTAssertEqual(timeline.lines.count, 2)
+        XCTAssertEqual(timeline.lines[0].end - timeline.lines[0].start, 2.0, accuracy: 0.001)
+        XCTAssertEqual(timeline.lines[1].end, 15.0, accuracy: 0.001, "outro linger applied")
+    }
+
+    func testTimelineForState() {
+        let plain = LyricTimeline(state: .plain(["a", "", "b"]), duration: 113)
+        XCTAssertEqual(plain.lines.count, 2, "plain text gets the estimate, empties skipped")
+        let synced = LyricTimeline(state: .synced([LyricLine(id: 0, time: 5, text: "x")]), duration: 100)
+        XCTAssertEqual(synced.lines.count, 1)
+        XCTAssertEqual(synced.lines[0].start, 5.0, accuracy: 0.001)
+        XCTAssertTrue(LyricTimeline(state: .unavailable, duration: 100).lines.isEmpty)
+        XCTAssertTrue(LyricTimeline(state: .instrumental, duration: 100).lines.isEmpty)
+    }
+
     // MARK: - LRC
 
     func testParseLRCTimestamps() {

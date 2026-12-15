@@ -37,12 +37,7 @@ struct BannerView: View {
     @State private var translations: [String: String] = [:]
 
     private var timeline: LyricTimeline {
-        switch store.lyrics.state {
-        case .synced(let lines):
-            return LyricTimeline(parsed: lines)
-        default:
-            return .empty
-        }
+        LyricTimeline(state: store.lyrics.state, duration: store.snapshot.duration)
     }
 
     private var currentLine: BannerLine? {

@@ -165,12 +165,7 @@ final class BannerController: ObservableObject {
     }
 
     private var timeline: LyricTimeline {
-        switch store.lyrics.state {
-        case .synced(let lines):
-            return LyricTimeline(parsed: lines)
-        default:
-            return .empty
-        }
+        LyricTimeline(state: store.lyrics.state, duration: store.snapshot.duration)
     }
 
     private func syncVisibility() {

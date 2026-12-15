@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Fix — synced-lyrics auto-follow**: the big lyrics view (widget lyrics
+  mode and the expanded panel) now actually scrolls with playback. The old
+  `ScrollViewReader.scrollTo` call silently no-oped in the hosted panels;
+  replaced with the declarative `scrollPosition(id:)` API. Auto-follow
+  pauses while you scroll by hand and resumes ~2.5 s after you stop.
+- The lyrics view now honours the per-track timing offset (same lookup as
+  the banner), including click-to-seek.
+- **Plain lyrics get an estimated banner rotation**: when only unsynced
+  text is available (no LRC/TTML anywhere), the banner no longer sits
+  blank — lines are spread evenly across the track and rotate with
+  playback (the per-track offset nudges the estimate too). Banner
+  visibility uses the same timeline, so unsynced songs stay visible.
+
 ## 0.1.3 — 2026-12-14
 
 - No longer registers itself as a login item on first run; previous
