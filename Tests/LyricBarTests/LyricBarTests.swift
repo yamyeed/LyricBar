@@ -257,4 +257,36 @@ final class LyricBarTests: XCTestCase {
         }
         XCTAssertEqual(lines, ["just", "words"])
     }
+
+    // MARK: - Banner appearance settings
+
+    func testBannerSettingsPersistence() {
+        let suiteName = "banner-settings-tests-\(UUID().uuidString)"
+        let suite = UserDefaults(suiteName: suiteName)!
+        BannerSettings.defaultsOverride = suite
+        defer {
+            BannerSettings.defaultsOverride = nil
+            suite.removePersistentDomain(forName: suiteName)
+        }
+
+        let settings = BannerSettings()
+        settings.layout = .single
+        settings.width = .compact
+        settings.fontWeight = .bold
+        settings.lyricColor = .mint
+        settings.fontSize = 30
+
+        let reloaded = BannerSettings()
+        XCTAssertEqual(reloaded.layout, .single)
+        XCTAssertEqual(reloaded.width, .compact)
+        XCTAssertEqual(reloaded.fontWeight, .bold)
+        XCTAssertEqual(reloaded.lyricColor, .mint)
+        XCTAssertEqual(reloaded.fontSize, 30)
+    }
+
+    func testBannerWidthPresets() {
+        XCTAssertEqual(BannerSettings.Width.compact.points, 480)
+        XCTAssertEqual(BannerSettings.Width.standard.points, 600)
+        XCTAssertEqual(BannerSettings.Width.wide.points, 720, "wide keeps the historical default width")
+    }
 }

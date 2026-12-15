@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Banner appearance controls** — the banner menu gains **宽度** (紧凑 /
+  标准 / 加宽, re-centered in place when changed) and a **文字样式**
+  submenu with **字重** (常规→粗) and **颜色** (白/黄/粉/薄荷/天蓝) presets
+  for the primary line, karaoke fill included. All persist; 加宽 (720 pt)
+  keeps the historical default so existing installs look unchanged.
+
 ## 0.1.5 — 2026-12-15
 
 - **Export lyrics to the local library** — the banner menu gains **导出歌词

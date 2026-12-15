@@ -109,6 +109,7 @@ make clean   # 清掉全部构建产物
 | 完整歌词列表 | 右键 → **Open Lyrics Panel**（或 `lyricbar://expand`） |
 | 用自己的 LRC | 丢进 `~/Library/Application Support/LyricBar/Lyrics/` → 右键 → 打开歌词文件夹 |
 | 换尺寸 | 右键 → **Widget Size** → Small / Medium / Large |
+| 横幅宽度/字重/颜色 | 右键 → **宽度** / **文字样式**（字重、颜色预设，记住选择） |
 | 移动小组件 | 拖动（默认锁定，⌘-drag 或菜单解锁） |
 | 悬浮在最上层 | 悬停 → 📌 固定（再点回到桌面层） |
 | 开机自启 | 右键 → **Launch at Login**（隐形启动，Music 打开后才出现） |

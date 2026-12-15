@@ -118,10 +118,17 @@ final class BannerController: ObservableObject {
     func applyLayoutSize(animate: Bool) {
         guard let panel else { return }
         let height = settings.layout == .double ? Self.doubleHeight : Self.singleHeight
+        let width = settings.width.points
         var frame = panel.frame
         let top = frame.maxY
+        let midX = frame.midX
         frame.size.height = height
         frame.origin.y = top - height
+        if frame.size.width != width {
+            // Keep the banner centered where the user parked it.
+            frame.size.width = width
+            frame.origin.x = midX - width / 2
+        }
         panel.setFrame(frame, display: true, animate: animate)
     }
 

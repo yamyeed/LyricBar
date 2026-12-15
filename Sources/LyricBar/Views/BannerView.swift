@@ -55,6 +55,17 @@ struct BannerView: View {
 
     private var isGlass: Bool { settings.background == .glass }
 
+    /// Primary-line color preset → SwiftUI color.
+    private var lyricColor: Color {
+        switch settings.lyricColor {
+        case .white: return .white
+        case .yellow: return Color(red: 1.0, green: 0.84, blue: 0.04)
+        case .pink: return Color(red: 1.0, green: 0.42, blue: 0.62)
+        case .mint: return Color(red: 0.40, green: 0.94, blue: 0.72)
+        case .sky: return Color(red: 0.42, green: 0.72, blue: 1.0)
+        }
+    }
+
     private var translationText: String? {
         guard settings.showTranslation else { return nil }
         return translations[currentLine?.text ?? ""]
@@ -67,6 +78,9 @@ struct BannerView: View {
             .animation(.easeInOut(duration: 0.2), value: settings.locked)
             .animation(.easeInOut(duration: 0.2), value: controller.hovering)
             .onChange(of: settings.layout) {
+                controller.applyLayoutSize(animate: true)
+            }
+            .onChange(of: settings.width) {
                 controller.applyLayoutSize(animate: true)
             }
             .onChange(of: currentLine?.text) { _, text in
@@ -109,7 +123,13 @@ struct BannerView: View {
                 if let words = line.words, !words.isEmpty {
                     FlowLayout(spacing: 0) {
                         ForEach(words) { word in
-                            KaraokeWord(word: word, position: store.displayPosition + lyrics.offset, fontSize: settings.fontSize)
+                            KaraokeWord(
+                                word: word,
+                                position: store.displayPosition + lyrics.offset,
+                                fontSize: settings.fontSize,
+                                weight: settings.fontWeight.uiWeight,
+                                color: lyricColor
+                            )
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -119,8 +139,8 @@ struct BannerView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 } else {
                     Text(line.text)
-                        .font(.system(size: settings.fontSize, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: settings.fontSize, weight: settings.fontWeight.uiWeight))
+                        .foregroundStyle(lyricColor)
                         .shadow(color: .black.opacity(isGlass ? 0.35 : 0.85), radius: isGlass ? 2 : 4, y: 1)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
@@ -246,6 +266,11 @@ struct BannerView: View {
                 Text("单行").tag(BannerSettings.Layout.single)
                 Text("双行").tag(BannerSettings.Layout.double)
             }
+            Picker("宽度", selection: $settings.width) {
+                Text("紧凑").tag(BannerSettings.Width.compact)
+                Text("标准").tag(BannerSettings.Width.standard)
+                Text("加宽").tag(BannerSettings.Width.wide)
+            }
             Picker("背景", selection: $settings.background) {
                 Text("玻璃").tag(BannerSettings.Background.glass)
                 Text("透明").tag(BannerSettings.Background.transparent)
@@ -253,6 +278,21 @@ struct BannerView: View {
             Toggle("第二行显示翻译", isOn: $settings.showTranslation)
             Button("字号 +") { settings.fontSize = min(40, settings.fontSize + 2) }
             Button("字号 −") { settings.fontSize = max(14, settings.fontSize - 2) }
+            Menu("文字样式") {
+                Picker("字重", selection: $settings.fontWeight) {
+                    Text("常规").tag(BannerSettings.FontWeight.regular)
+                    Text("中等").tag(BannerSettings.FontWeight.medium)
+                    Text("半粗").tag(BannerSettings.FontWeight.semibold)
+                    Text("粗").tag(BannerSettings.FontWeight.bold)
+                }
+                Picker("颜色", selection: $settings.lyricColor) {
+                    Text("白").tag(BannerSettings.LyricColor.white)
+                    Text("黄").tag(BannerSettings.LyricColor.yellow)
+                    Text("粉").tag(BannerSettings.LyricColor.pink)
+                    Text("薄荷").tag(BannerSettings.LyricColor.mint)
+                    Text("天蓝").tag(BannerSettings.LyricColor.sky)
+                }
+            }
             Divider()
             Button("歌词提前 0.5s") { lyrics.adjustOffset(by: -0.5) }
             Button("歌词延后 0.5s") { lyrics.adjustOffset(by: 0.5) }
@@ -298,6 +338,8 @@ private struct KaraokeWord: View {
     let word: WordTiming
     let position: Double
     let fontSize: CGFloat
+    let weight: Font.Weight
+    let color: Color
 
     /// How far the word has been sung, 0…1. Playback ticks at 4 Hz, so the
     /// value jumps in steps — the linear animation below eases between the
@@ -309,12 +351,12 @@ private struct KaraokeWord: View {
 
     var body: some View {
         Text(word.text)
-            .font(.system(size: fontSize, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.42))
+            .font(.system(size: fontSize, weight: weight))
+            .foregroundStyle(color.opacity(0.42))
             .overlay(alignment: .leading) {
                 Text(word.text)
-                    .font(.system(size: fontSize, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: fontSize, weight: weight))
+                    .foregroundStyle(color)
                     .mask(alignment: .leading) {
                         Rectangle().scaleEffect(x: fill, anchor: .leading)
                     }
