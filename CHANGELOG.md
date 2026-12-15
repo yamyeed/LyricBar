@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 — 2026-12-15
 
 - **Fix — synced-lyrics auto-follow**: the big lyrics view (widget lyrics
   mode and the expanded panel) now actually scrolls with playback. The old
