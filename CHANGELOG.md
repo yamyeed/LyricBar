@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 — 2026-12-15
 
 - **Export lyrics to the local library** — the banner menu gains **导出歌词
   到本地库**: whatever is showing (any re-search variant, synced or plain)

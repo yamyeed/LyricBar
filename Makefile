@@ -1,5 +1,5 @@
 APP_NAME    = LyricBar
-VERSION     = 0.1.4
+VERSION     = 0.1.5
 BUILD       = 1
 BUILD_DIR   = .build/release
 APP_DIR     = build/$(APP_NAME).app
