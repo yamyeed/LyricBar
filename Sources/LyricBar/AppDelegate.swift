@@ -49,7 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private(set) lazy var expandedController = ExpandedPanelController(store: store)
 
     private var panel: LyricBarPanel!
-    /// True while a login-item launch is waiting for Music to start.
+    /// True while waiting for Music to start (a login-item launch, or after
+    /// Music quit with "hide when Music quits" enabled). Invisible until
+    /// Music returns.
     private var dormant = false
     private var welcomeWindow: NSWindow?
     private var revealWork: DispatchWorkItem?
@@ -136,14 +138,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.panel.orderFrontRegardless()
             self.store.pollNow()
         }
-        // Follow the Music app's lifecycle: quit shortly after it does.
+        // Follow the Music app's lifecycle: shortly after it quits, slip
+        // into the same dormant state a login launch uses — invisible until
+        // Music returns (the wake-up paths above), so reopening Music
+        // resurrects the widget instead of leaving a dead companion app.
         store.onMusicTerminated = { [weak self] in
             guard let self,
                   UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true
             else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                if !NSRunningApplication.runningApplications(withBundleIdentifier: MusicBridge.musicBundleID).isEmpty { return }
-                NSApp.terminate(nil)
+                guard NSRunningApplication.runningApplications(withBundleIdentifier: MusicBridge.musicBundleID).isEmpty,
+                      !self.dormant
+                else { return }
+                self.dormant = true
+                self.panel.orderOut(nil)
             }
         }
 

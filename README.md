@@ -118,7 +118,7 @@ make clean   # 清掉全部构建产物
 | 移动小组件 | 拖动（默认锁定，⌘-drag 或菜单解锁） |
 | 悬浮在最上层 | 悬停 → 📌 固定（再点回到桌面层） |
 | 开机自启 | 右键 → **Launch at Login**（隐形启动，Music 打开后才出现） |
-| Music 退出就退出 | 右键 → **Quit when Music quits**（默认开启） |
+| Music 退出就隐身 | 右键 → **Hide when Music quits**（默认开启；Music 重开会自动回来） |
 | 隐藏 / 唤回 | 右键 → **Hide LyricBar**（或 `esc`）· Spotlight 再开一次 LyricBar |
 
 ### ⚡ Scripting (`lyricbar://` URLs)

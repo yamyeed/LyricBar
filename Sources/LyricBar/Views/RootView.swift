@@ -138,7 +138,7 @@ struct RootView: View {
             get: { AppDelegate.shared?.launchesAtLogin ?? false },
             set: { _ in AppDelegate.shared?.toggleLaunchAtLogin() }
         ))
-        Toggle("Quit when Music quits", isOn: Binding(
+        Toggle("Hide when Music quits", isOn: Binding(
             get: { UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true },
             set: { UserDefaults.standard.set($0, forKey: "followMusicQuit") }
         ))

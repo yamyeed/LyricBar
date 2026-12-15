@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 — 2026-12-15
 
 - **External subtitles for local video (v1)** — the banner can now ride
   QuickTime Player instead of Music: pick an **SRT / WebVTT** file from the
