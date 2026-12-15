@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/Swift-5.9-orange?logo=swift" alt="Swift 5.9" />
   <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT" />
+  <a href="https://github.com/yamyeed/LyricBar/actions/workflows/ci.yml"><img src="https://github.com/yamyeed/LyricBar/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
 </p>
 
 ---
@@ -73,7 +74,7 @@
 
 ```bash
 # 1. 拿到代码
-git clone <本仓库地址>
+git clone https://github.com/yamyeed/LyricBar.git
 cd LyricBar
 
 # 2. 编译并在 ./build 组装 LyricBar.app

@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Test & build (macOS 15)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: make test
+
+      - name: Build the app bundle (release)
+        run: make app
+
+      - name: Upload the app for manual testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: LyricBar.app
+          path: build/LyricBar.app
+          retention-days: 7

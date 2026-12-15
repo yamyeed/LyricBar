@@ -31,6 +31,9 @@
   version (now 0.1.4). README rewritten for LyricBar — real menus, real
   `lyricbar://` commands, real cache paths and bundle id (it still spoke
   Rota's install steps and `rota://` scheme).
+- GitHub packaging: CI workflow (tests + release build on macOS 15, app
+  artifact) and a tag-triggered release workflow that publishes the
+  `LyricBar-x.y.z-macOS.zip`. LICENSE credits both upstream and this fork.
 
 ## 0.1.3 — 2026-12-14
 
