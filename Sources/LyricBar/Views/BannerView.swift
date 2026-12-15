@@ -29,6 +29,9 @@ struct VisualEffectBackground: NSViewRepresentable {
 struct BannerView: View {
 
     @ObservedObject var store: PlayerStore
+    /// Observed directly so lyric arrivals and the variant counter render
+    /// immediately instead of waiting for the next playback tick.
+    @ObservedObject var lyrics: LyricsController
     @ObservedObject var settings: BannerSettings
     @ObservedObject var controller: BannerController
 
@@ -37,11 +40,11 @@ struct BannerView: View {
     @State private var translations: [String: String] = [:]
 
     private var timeline: LyricTimeline {
-        store.lyrics.timeline(duration: store.snapshot.duration)
+        lyrics.timeline(duration: store.snapshot.duration)
     }
 
     private var currentLine: BannerLine? {
-        timeline.line(at: store.displayPosition + store.lyrics.offset)
+        timeline.line(at: store.displayPosition + lyrics.offset)
     }
 
     private var nextLine: BannerLine? {
@@ -104,7 +107,7 @@ struct BannerView: View {
                 if let words = line.words, !words.isEmpty {
                     FlowLayout(spacing: 0) {
                         ForEach(words) { word in
-                            KaraokeWord(word: word, position: store.displayPosition + store.lyrics.offset, fontSize: settings.fontSize)
+                            KaraokeWord(word: word, position: store.displayPosition + lyrics.offset, fontSize: settings.fontSize)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -231,6 +234,10 @@ struct BannerView: View {
 
     // MARK: - Context menu
 
+    private var variantMenuTitle: String {
+        lyrics.variant > 0 ? "换一版歌词（第 \(lyrics.variant + 1) 版）" : "换一版歌词"
+    }
+
     private var menu: some View {
         Group {
             Picker("布局", selection: $settings.layout) {
@@ -245,9 +252,16 @@ struct BannerView: View {
             Button("字号 +") { settings.fontSize = min(40, settings.fontSize + 2) }
             Button("字号 −") { settings.fontSize = max(14, settings.fontSize - 2) }
             Divider()
-            Button("歌词提前 0.5s") { store.lyrics.adjustOffset(by: -0.5) }
-            Button("歌词延后 0.5s") { store.lyrics.adjustOffset(by: 0.5) }
-            Button("重置偏移") { store.lyrics.resetOffset() }
+            Button("歌词提前 0.5s") { lyrics.adjustOffset(by: -0.5) }
+            Button("歌词延后 0.5s") { lyrics.adjustOffset(by: 0.5) }
+            Button("重置偏移") { lyrics.resetOffset() }
+            Divider()
+            Button(variantMenuTitle) {
+                lyrics.nextVariant(for: store.snapshot)
+            }
+            if lyrics.variant > 0 {
+                Button("恢复最佳匹配") { lyrics.resetVariant(for: store.snapshot) }
+            }
             Divider()
             Button("打开歌词文件夹") { controller.openLyricsFolder() }
             Button(AppDelegate.shared?.expandedController.isVisible == true ? "收起歌词面板" : "展开歌词面板") {

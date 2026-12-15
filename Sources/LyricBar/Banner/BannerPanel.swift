@@ -70,7 +70,7 @@ final class BannerController: ObservableObject {
         panel.setFrameAutosaveName("LyricBarBanner")
         panel.alphaValue = 0
 
-        let host = NSHostingView(rootView: BannerView(store: store, settings: settings, controller: self))
+        let host = NSHostingView(rootView: BannerView(store: store, lyrics: store.lyrics, settings: settings, controller: self))
         host.frame = initial
         panel.contentView = host
 

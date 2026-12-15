@@ -1,10 +1,10 @@
 //
 //  Shared.swift
-//  LyricBarKit — shared between the LyricBar app and its WidgetKit extension.
+//  LyricBarKit — shared code for the LyricBar app.
 //
-//  The app publishes a now-playing snapshot (JSON + cover JPEGs) into the
-//  app-group container; the widget renders it and sends commands back
-//  through a small command file + distributed notification.
+//  The app persists a now-playing snapshot (JSON + cover JPEGs) into the
+//  app-group container so the next launch's ghost mode can show the last
+//  track, artwork and Resume button even with Music closed.
 //
 
 import Foundation
@@ -42,8 +42,6 @@ public struct SharedNowPlaying: Codable {
 public enum SharedStore {
 
     public static let groupID = "group.app.lyricbar.macos"
-    public static let widgetKind = "LyricBarNowPlaying"
-    public static let commandNotification = Notification.Name("app.lyricbar.macos.command")
 
     // MARK: Container
 
@@ -63,7 +61,6 @@ public enum SharedStore {
     private static var nowPlayingURL: URL { containerURL.appendingPathComponent("nowplaying.json") }
     private static var coverURL: URL { containerURL.appendingPathComponent("cover.jpg") }
     private static var coverBlurURL: URL { containerURL.appendingPathComponent("cover_blur.jpg") }
-    private static var commandURL: URL { containerURL.appendingPathComponent("command.txt") }
 
     // MARK: Now playing
 
@@ -125,20 +122,5 @@ public enum SharedStore {
               let scaledRep = NSBitmapImageRep(data: scaledTiff)
         else { return nil }
         return scaledRep.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
-    }
-
-    // MARK: Commands (widget → app)
-
-    public static func sendCommand(_ command: String) {
-        let payload = "\(command)|\(Date().timeIntervalSince1970)"
-        try? payload.write(to: commandURL, atomically: true, encoding: .utf8)
-        DistributedNotificationCenter.default().post(name: commandNotification, object: nil)
-    }
-
-    public static func readCommand() -> (command: String, stamp: TimeInterval)? {
-        guard let raw = try? String(contentsOf: commandURL, encoding: .utf8) else { return nil }
-        let parts = raw.split(separator: "|")
-        guard parts.count == 2, let stamp = TimeInterval(parts[1]) else { return nil }
-        return (String(parts[0]), stamp)
     }
 }

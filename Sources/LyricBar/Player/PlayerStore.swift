@@ -10,7 +10,6 @@ import AppKit
 import SwiftUI
 import Combine
 import CoreImage
-import WidgetKit
 import LyricBarKit
 
 final class PlayerStore: ObservableObject {
@@ -87,10 +86,9 @@ final class PlayerStore: ObservableObject {
     /// state lags a few seconds behind a local change.
     private var favoriteHoldUntil = Date.distantPast
 
-    // WidgetKit companion
-    private var lastPublishedSignature: String?
-    private var lastCoverPublishedID: String?
-    private var lastCommandStamp: TimeInterval = Date().timeIntervalSince1970
+    // Ghost-mode persistence throttle
+    private var lastPersistedSignature: String?
+    private var lastCoverPersistedID: String?
 
     // MARK: - Lifecycle
 
@@ -130,14 +128,6 @@ final class PlayerStore: ObservableObject {
             self?.onMusicTerminated?()
         })
 
-        // Commands coming back from the WidgetKit widget's buttons.
-        observers.append(DistributedNotificationCenter.default().addObserver(
-            forName: SharedStore.commandNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in
-            self?.handleWidgetCommand()
-        })
-
         pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.pollNow()
         }
@@ -151,7 +141,6 @@ final class PlayerStore: ObservableObject {
     // MARK: - Polling
 
     func pollNow() {
-        handleWidgetCommand() // fallback path in case the notification is missed
         guard bridge.isMusicRunning else {
             if availability != .musicNotRunning {
                 availability = .musicNotRunning
@@ -160,7 +149,7 @@ final class PlayerStore: ObservableObject {
                 snapshot.state = .stopped
                 artworkTrackID = nil
                 if artwork == nil { loadGhost() }
-                publishWidgetState(force: true)
+                persistNowPlaying()
             }
             return
         }
@@ -216,27 +205,27 @@ final class PlayerStore: ObservableObject {
             lyrics.trackDidChange(for: snap, loadNow: true)
         }
 
-        publishWidgetState()
+        persistNowPlaying()
     }
 
-    // MARK: - WidgetKit companion
+    // MARK: - Ghost-mode persistence
 
-    /// Mirrors the player state into the shared container and asks
-    /// WidgetKit to redraw. Cheap: only fires when something visible changed
-    /// (or every ~30 s of playback for the progress bar).
-    private func publishWidgetState(force: Bool = false) {
+    /// Persists the current track into the shared container so the next
+    /// launch's ghost mode (and its Resume button) has something to show.
+    /// Cheap: only writes when something visible changed, or every ~30 s
+    /// of playback to keep the ghost's position roughly fresh.
+    private func persistNowPlaying() {
         let s = snapshot
         let ready = availability == .ready
         let signature = [
             s.persistentID,
             "\(s.state == .playing)",
             "\(s.favorited)",
-            "\(Int(displayPosition / 30))",
-            "\(ready)"
+            "\(Int(displayPosition / 30))"
         ].joined(separator: "|")
 
-        guard force || signature != lastPublishedSignature else { return }
-        lastPublishedSignature = signature
+        guard signature != lastPersistedSignature else { return }
+        lastPersistedSignature = signature
 
         let info = SharedNowPlaying(
             title: s.title,
@@ -249,26 +238,10 @@ final class PlayerStore: ObservableObject {
             updatedAt: Date(),
             persistentID: s.persistentID
         )
-        // Never clobber a remembered track with emptiness — the ghost (and
-        // the gallery widget) should always have something to show/resume.
+        // Never clobber a remembered track with emptiness — the ghost
+        // should always have something to show/resume.
         if info.hasTrack {
             SharedStore.writeNowPlaying(info)
-        }
-        WidgetCenter.shared.reloadTimelines(ofKind: SharedStore.widgetKind)
-    }
-
-    private func handleWidgetCommand() {
-        guard let (command, stamp) = SharedStore.readCommand(), stamp > lastCommandStamp else { return }
-        lastCommandStamp = stamp
-        switch command {
-        case "playpause": togglePlayPause()
-        case "next": nextTrack()
-        case "previous": previousTrack()
-        case "favorite": toggleFavorite()
-        default: break
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
-            self?.publishWidgetState(force: true)
         }
     }
 
@@ -332,22 +305,22 @@ final class PlayerStore: ObservableObject {
                 if let blurred {
                     self.blurredCache.setObject(blurred, forKey: id as NSString)
                 }
-                self.publishCovers(for: id, cover: image, blurred: blurred)
+                self.persistCovers(for: id, cover: image, blurred: blurred)
             }
         }
     }
 
-    /// Ships downscaled JPEG covers to the shared container for the widget.
-    private func publishCovers(for id: String, cover: NSImage, blurred: NSImage?) {
-        guard lastCoverPublishedID != id else { return }
-        lastCoverPublishedID = id
+    /// Ships downscaled JPEG covers to the shared container so the next
+    /// launch's ghost mode can show the last artwork instantly.
+    private func persistCovers(for id: String, cover: NSImage, blurred: NSImage?) {
+        guard lastCoverPersistedID != id else { return }
+        lastCoverPersistedID = id
         DispatchQueue.global(qos: .utility).async {
             let coverData = SharedStore.jpegData(from: cover, maxDimension: 800)
             let blurData = blurred.flatMap { SharedStore.jpegData(from: $0, maxDimension: 800) }
             DispatchQueue.main.async {
                 if let coverData { SharedStore.writeCover(coverData) }
                 if let blurData { SharedStore.writeCoverBlurred(blurData) }
-                WidgetCenter.shared.reloadTimelines(ofKind: SharedStore.widgetKind)
             }
         }
     }

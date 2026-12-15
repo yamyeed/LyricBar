@@ -281,6 +281,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             store.previousTrack()
         case "favorite":
             store.toggleFavorite()
+        case "research":
+            store.lyrics.nextVariant(for: store.snapshot)
+        case "research-reset":
+            store.lyrics.resetVariant(for: store.snapshot)
         case "lock":
             store.positionLocked = true
         case "unlock":

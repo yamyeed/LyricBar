@@ -37,6 +37,12 @@ final class LyricsController: ObservableObject {
     /// they're sung; negative = earlier. Persisted per persistent ID.
     @Published private(set) var offset: TimeInterval = 0
 
+    /// Which alternate match is showing: 0 = automatic best match, N = the
+    /// Nth LRCLIB candidate (a wrong cover/live edit can be stepped past).
+    /// Session-scoped — a new track (or app launch) resets to 0; the
+    /// permanent fix for a bad song is a local .lrc.
+    @Published private(set) var variant = 0
+
     private var timelineMemo = LyricTimelineMemo()
 
     /// The banner timeline for the current state — rebuilt only when the
@@ -52,6 +58,7 @@ final class LyricsController: ObservableObject {
         currentTask?.cancel()
         loadedForID = nil
         offset = Self.loadOffset(for: snapshot.persistentID)
+        variant = 0
         state = .idle
         if loadNow {
             ensureLoaded(for: snapshot)
@@ -77,15 +84,37 @@ final class LyricsController: ObservableObject {
             cacheKey: snapshot.persistentID
         )
         let expectedID = snapshot.persistentID
+        let wantedVariant = variant
 
         currentTask = Task { [weak self] in
-            let result = await LyricsService.fetch(request)
+            let result = await LyricsService.fetch(request, variant: wantedVariant)
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
                 guard let self, self.loadedForID == expectedID else { return }
                 self.state = result
             }
         }
+    }
+
+    // MARK: - Alternate matches
+
+    /// Shows the next LRCLIB candidate instead of the automatic best match.
+    func nextVariant(for snapshot: MusicSnapshot) {
+        guard snapshot.hasTrack else { return }
+        variant += 1
+        reload(for: snapshot)
+    }
+
+    /// Back to the automatic best match.
+    func resetVariant(for snapshot: MusicSnapshot) {
+        guard variant != 0 else { return }
+        variant = 0
+        reload(for: snapshot)
+    }
+
+    private func reload(for snapshot: MusicSnapshot) {
+        loadedForID = nil
+        ensureLoaded(for: snapshot)
     }
 
     // MARK: - Per-track offset
@@ -139,46 +168,59 @@ enum LyricsService {
 
     private static let userAgent = "LyricBar/0.1 (macOS)"
 
-    static func fetch(_ request: LyricsRequest) async -> LyricsController.State {
-        // 0. Local library — user-provided LRC wins over every online
-        // source (and over the disk cache, so edits show up right away).
-        if let local = LocalLyrics.load(title: request.title, artist: request.artist, cacheKey: request.cacheKey) {
-            return interpret(local)
+    static func fetch(_ request: LyricsRequest, variant: Int = 0) async -> LyricsController.State {
+        // Variant 0: the automatic match — local library, cache, AMLL
+        // TTML, then LRCLIB exact + search.
+        if variant <= 0 {
+            // 0. Local library — user-provided LRC wins over every online
+            // source (and over the disk cache, so edits show up right away).
+            if let local = LocalLyrics.load(title: request.title, artist: request.artist, cacheKey: request.cacheKey) {
+                return interpret(local)
+            }
+
+            // 1. Disk cache
+            if let cached = DiskCache.read(key: request.cacheKey) {
+                return interpret(cached)
+            }
+
+            // 2. AMLL TTML database — word-level karaoke timing.
+            if let ttml = await AMLLService.fetchTTML(title: request.title, artist: request.artist, duration: request.duration) {
+                let record = LRCRecord(
+                    trackName: request.title,
+                    artistName: request.artist,
+                    duration: request.duration,
+                    instrumental: nil,
+                    plainLyrics: nil,
+                    syncedLyrics: nil,
+                    ttmlLyrics: ttml
+                )
+                DiskCache.write(record, key: request.cacheKey)
+                return interpret(record)
+            }
+
+            // 3. LRCLIB exact match
+            if let record = await getExact(request) {
+                DiskCache.write(record, key: request.cacheKey)
+                return interpret(record)
+            }
+
+            // 4. LRCLIB fuzzy search fallback
+            if let record = await search(request) {
+                DiskCache.write(record, key: request.cacheKey)
+                return interpret(record)
+            }
+
+            return .unavailable
         }
 
-        // 1. Disk cache
-        if let cached = DiskCache.read(key: request.cacheKey) {
-            return interpret(cached)
-        }
-
-        // 2. AMLL TTML database — word-level karaoke timing.
-        if let ttml = await AMLLService.fetchTTML(title: request.title, artist: request.artist, duration: request.duration) {
-            let record = LRCRecord(
-                trackName: request.title,
-                artistName: request.artist,
-                duration: request.duration,
-                instrumental: nil,
-                plainLyrics: nil,
-                syncedLyrics: nil,
-                ttmlLyrics: ttml
-            )
-            DiskCache.write(record, key: request.cacheKey)
-            return interpret(record)
-        }
-
-        // 3. LRCLIB exact match
-        if let record = await getExact(request) {
-            DiskCache.write(record, key: request.cacheKey)
-            return interpret(record)
-        }
-
-        // 4. LRCLIB fuzzy search fallback
-        if let record = await search(request) {
-            DiskCache.write(record, key: request.cacheKey)
-            return interpret(record)
-        }
-
-        return .unavailable
+        // Variant N: an alternate match, straight from the LRCLIB search
+        // list — bypasses local files, the disk cache and AMLL so a wrong
+        // auto-match can always be stepped past. Never written to the
+        // cache, so the automatic match stays untouched for next time.
+        let ranked = rankCandidates(await searchRecords(request), duration: request.duration)
+        guard !ranked.isEmpty else { return .unavailable }
+        let picked = demoteMismatchedEdit(ranked[variant % ranked.count], duration: request.duration)
+        return interpret(picked)
     }
 
     private static func interpret(_ record: LRCRecord) -> LyricsController.State {
@@ -221,6 +263,11 @@ enum LyricsService {
     }
 
     private static func search(_ request: LyricsRequest) async -> LRCRecord? {
+        let ranked = rankCandidates(await searchRecords(request), duration: request.duration)
+        return ranked.first.map { demoteMismatchedEdit($0, duration: request.duration) }
+    }
+
+    private static func searchRecords(_ request: LyricsRequest) async -> [LRCRecord] {
         var components = URLComponents(string: "https://lrclib.net/api/search")!
         components.queryItems = [
             URLQueryItem(name: "track_name", value: request.title),
@@ -229,31 +276,32 @@ enum LyricsService {
         guard let url = components.url,
               let (data, response) = try? await perform(url),
               response.statusCode == 200,
-              let records = try? JSONDecoder().decode([LRCRecord].self, from: data),
-              !records.isEmpty
-        else { return nil }
+              let records = try? JSONDecoder().decode([LRCRecord].self, from: data)
+        else { return [] }
+        return records
+    }
 
-        // Prefer synced lyrics whose duration matches within 4 seconds.
-        let scored = records.sorted { a, b in
+    /// Orders LRCLIB candidates the way the automatic match picks them:
+    /// synced lyrics first, then by duration proximity to the track.
+    static func rankCandidates(_ records: [LRCRecord], duration: Double) -> [LRCRecord] {
+        records.sorted { a, b in
             let aSynced = (a.syncedLyrics?.isEmpty == false) ? 0 : 1
             let bSynced = (b.syncedLyrics?.isEmpty == false) ? 0 : 1
             if aSynced != bSynced { return aSynced < bSynced }
-            let aDelta = abs((a.duration ?? 0) - request.duration)
-            let bDelta = abs((b.duration ?? 0) - request.duration)
-            return aDelta < bDelta
+            return abs((a.duration ?? 0) - duration) < abs((b.duration ?? 0) - duration)
         }
-        if let best = scored.first {
-            let delta = abs((best.duration ?? 0) - request.duration)
-            if best.syncedLyrics?.isEmpty == false && delta > 4 {
-                // Timing likely off for a different edit of the song —
-                // keep the words, drop the sync.
-                var demoted = best
-                demoted.syncedLyrics = nil
-                return demoted
-            }
-            return best
+    }
+
+    /// A synced lyric whose duration is off by more than 4 seconds is
+    /// almost certainly a different edit of the song (radio edit, live,
+    /// remaster) — keep the words, drop the sync.
+    static func demoteMismatchedEdit(_ record: LRCRecord, duration: Double) -> LRCRecord {
+        var demoted = record
+        if demoted.syncedLyrics?.isEmpty == false,
+           abs((demoted.duration ?? 0) - duration) > 4 {
+            demoted.syncedLyrics = nil
         }
-        return nil
+        return demoted
     }
 
     private static func perform(_ url: URL) async throws -> (Data, HTTPURLResponse) {

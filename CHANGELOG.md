@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Re-search lyrics** — a wrong auto-match (cover, live edit, remix) can
+  now be stepped past: the banner menu gains **换一版歌词** (plus **恢复最佳
+  匹配** to go back), which shows the next LRCLIB candidate. Alternate picks
+  bypass the local library, disk cache and AMLL, and are never cached, so
+  the automatic match stays intact for next time. Also available as
+  `lyricbar://research` / `lyricbar://research-reset`.
+- The banner now observes the lyrics controller directly — lyric arrivals
+  render immediately instead of riding the next playback tick.
+- **Dead code removed** — the M0 fork deleted the WidgetKit extension but
+  the app kept publishing into its command channel: the distributed
+  command notification, `command.txt` plumbing, `WidgetCenter` timeline
+  reloads and the widget kind are gone. Shared-container persistence now
+  serves only what still reads it: ghost mode.
+
 ## 0.1.4 — 2026-12-15
 
 - **Fix — synced-lyrics auto-follow**: the big lyrics view (widget lyrics

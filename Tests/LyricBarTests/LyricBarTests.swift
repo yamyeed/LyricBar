@@ -171,4 +171,39 @@ final class LyricBarTests: XCTestCase {
         XCTAssertEqual(LocalLyrics.sanitize("a/b\\c:d?e*f|g\"h<i>j"), "a_b_c_d_e_f_g_h_i_j")
         XCTAssertEqual(LocalLyrics.sanitize("  hello  "), "hello")
     }
+
+    // MARK: - LRCLIB candidate ranking (re-search variants)
+
+    private func record(
+        duration: Double?, synced: String? = nil, plain: String? = nil
+    ) -> LyricsService.LRCRecord {
+        LyricsService.LRCRecord(
+            trackName: "t", artistName: "a", duration: duration,
+            instrumental: nil, plainLyrics: plain, syncedLyrics: synced
+        )
+    }
+
+    func testRankCandidatesPrefersSyncedThenDuration() {
+        let ranked = LyricsService.rankCandidates([
+            record(duration: 200, synced: "[00:01]far"),
+            record(duration: 101, synced: "[00:01]close"),
+            record(duration: 100, plain: "plain exact"),
+        ], duration: 100)
+        XCTAssertEqual(ranked[0].syncedLyrics, "[00:01]close", "synced first, closest duration wins")
+        XCTAssertEqual(ranked[1].syncedLyrics, "[00:01]far")
+        XCTAssertEqual(ranked[2].plainLyrics, "plain exact", "plain lyrics rank last")
+    }
+
+    func testDemoteMismatchedEdit() {
+        let live = LyricsService.demoteMismatchedEdit(
+            record(duration: 130, synced: "[00:01]live", plain: "live words"), duration: 100)
+        XCTAssertNil(live.syncedLyrics, "sync dropped when the edit is off by more than 4 s")
+        XCTAssertEqual(live.plainLyrics, "live words", "the words survive via the plain fallback")
+
+        let close = LyricsService.demoteMismatchedEdit(record(duration: 103, synced: "[00:01]ok"), duration: 100)
+        XCTAssertEqual(close.syncedLyrics, "[00:01]ok", "within 4 s the sync stays")
+
+        let plain = LyricsService.demoteMismatchedEdit(record(duration: 130, plain: "words"), duration: 100)
+        XCTAssertEqual(plain.plainLyrics, "words", "plain records pass through untouched")
+    }
 }
