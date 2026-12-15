@@ -128,6 +128,7 @@ open "lyricbar://expand"     # 展开歌词面板          lyricbar://collapse �
 open "lyricbar://toggle"     # 显示/隐藏小组件        lyricbar://show · lyricbar://hide
 open "lyricbar://favorite"   # ⭐ 收藏当前歌曲
 open "lyricbar://research"   # 歌词换一版（下一个 LRCLIB 候选）；lyricbar://research-reset 回到自动匹配
+open "lyricbar://export"     # 当前歌词导出到本地库（<title> - <artist>.lrc）
 open "lyricbar://dump"       # 播放器状态写入 /tmp/lyricbar_state.json (JSON)
 open "lyricbar://snapshot"   # 小组件截图存到 /tmp/lyricbar_snapshot.png
 open "lyricbar://move?corner=topleft&margin=40"   # 停到角落
@@ -199,6 +200,7 @@ Sources/LyricBar
 | 控制没反应 | 授予 Automation 权限（见上） |
 | 这首歌没歌词 | AMLL/LRCLIB 可能确实没有 — 大歌词视图会回退或提示；也可以放一份自己的 LRC |
 | 歌词匹配错了（翻唱/现场版） | 横幅右键 → **换一版歌词**，不对再点；**恢复最佳匹配** 回到自动结果 |
+| 找到对的版本后永久生效 | 横幅右键 → **导出歌词到本地库** — 存进本地 LRC 库，之后永远优先用它 |
 | 歌词对不上拍 | 横幅右键 → 歌词提前/延后 0.5s |
 | "LyricBar can't be opened" 首次启动 | 右键 → **打开**，或用安装一节的 `xattr` 命令 |
 | 小组件不见了 | 从 Spotlight / 启动台再开一次 **LyricBar** — 它会立刻回来 |

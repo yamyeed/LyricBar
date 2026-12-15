@@ -38,6 +38,8 @@ struct BannerView: View {
     // Translation state (macOS 15+ only; harmless elsewhere).
     @State private var translationConfig: TranslationSession.Configuration?
     @State private var translations: [String: String] = [:]
+    /// Brief success feedback for the export menu item.
+    @State private var exportSucceeded = false
 
     private var timeline: LyricTimeline {
         lyrics.timeline(duration: store.snapshot.duration)
@@ -261,6 +263,18 @@ struct BannerView: View {
             }
             if lyrics.variant > 0 {
                 Button("恢复最佳匹配") { lyrics.resetVariant(for: store.snapshot) }
+            }
+            if lyrics.canExportLyrics {
+                Button(exportSucceeded ? "✓ 已导出到本地库" : "导出歌词到本地库") {
+                    let ok = lyrics.exportCurrentLyrics(for: store.snapshot)
+                    exportSucceeded = ok
+                    if ok {
+                        Task {
+                            try? await Task.sleep(for: .seconds(2.5))
+                            exportSucceeded = false
+                        }
+                    }
+                }
             }
             Divider()
             Button("打开歌词文件夹") { controller.openLyricsFolder() }

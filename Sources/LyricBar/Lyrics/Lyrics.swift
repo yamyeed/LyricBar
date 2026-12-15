@@ -112,6 +112,43 @@ final class LyricsController: ObservableObject {
         reload(for: snapshot)
     }
 
+    // MARK: - Export
+
+    /// True when the current state carries lyrics worth exporting.
+    var canExportLyrics: Bool {
+        switch state {
+        case .synced, .plain: return true
+        default: return false
+        }
+    }
+
+    /// Writes the currently displayed lyrics into the local library under
+    /// "<title> - <artist>.lrc". From the next load the local file wins
+    /// over every online source — the permanent fix after 换一版歌词 found
+    /// the right match. Synced lines export as line-level LRC (word timing
+    /// does not round-trip); plain text exports as-is.
+    @discardableResult
+    func exportCurrentLyrics(for snapshot: MusicSnapshot) -> Bool {
+        guard snapshot.hasTrack, canExportLyrics else { return false }
+        let text: String
+        switch state {
+        case .synced(let lines):
+            text = LyricsService.lrcString(from: lines)
+        case .plain(let lines):
+            text = lines.joined(separator: "\n")
+        default:
+            return false
+        }
+        guard LocalLyrics.save(title: snapshot.title, artist: snapshot.artist, text: text) else {
+            return false
+        }
+        // Reload from the top so the fresh local file is what's showing
+        // (and the variant counter resets — the match is now permanent).
+        variant = 0
+        reload(for: snapshot)
+        return true
+    }
+
     private func reload(for snapshot: MusicSnapshot) {
         loadedForID = nil
         ensureLoaded(for: snapshot)
@@ -223,7 +260,8 @@ enum LyricsService {
         return interpret(picked)
     }
 
-    private static func interpret(_ record: LRCRecord) -> LyricsController.State {
+    /// Internal (not private) so tests can pin the record → state mapping.
+    static func interpret(_ record: LRCRecord) -> LyricsController.State {
         if let ttml = record.ttmlLyrics, !ttml.isEmpty {
             let lines = TTML.parse(ttml)
             if !lines.isEmpty { return .synced(lines) }
@@ -313,6 +351,22 @@ enum LyricsService {
             throw URLError(.badServerResponse)
         }
         return (data, http)
+    }
+
+    // MARK: LRC serialization
+
+    /// Renders synced lines back to standard `[mm:ss.xx] line` LRC text —
+    /// the format a local-library `.lrc` file expects. Word-level karaoke
+    /// timing does not round-trip; the export is line-level.
+    static func lrcString(from lines: [LyricLine]) -> String {
+        lines.map { line -> String in
+            let t = max(0, line.time)
+            let minutes = Int(t) / 60
+            let seconds = Int(t) % 60
+            let centiseconds = Int(((t - floor(t)) * 100).rounded())
+            return String(format: "[%02d:%02d.%02d]%@", minutes, seconds, centiseconds, line.text)
+        }
+        .joined(separator: "\n")
     }
 
     // MARK: LRC parsing

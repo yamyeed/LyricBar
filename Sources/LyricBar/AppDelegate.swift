@@ -285,6 +285,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             store.lyrics.nextVariant(for: store.snapshot)
         case "research-reset":
             store.lyrics.resetVariant(for: store.snapshot)
+        case "export":
+            store.lyrics.exportCurrentLyrics(for: store.snapshot)
         case "lock":
             store.positionLocked = true
         case "unlock":

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Export lyrics to the local library** — the banner menu gains **导出歌词
+  到本地库**: whatever is showing (any re-search variant, synced or plain)
+  is written to `~/Library/Application Support/LyricBar/Lyrics/<title> -
+  <artist>.lrc` and wins over every online source from the next load — the
+  permanent fix after 换一版歌词 found the right match. Word-level timing
+  does not round-trip (the export is line-level LRC); plain text exports
+  as-is. Also `lyricbar://export`.
+- **Fix — local plain-text lyrics were ignored**: a timestamp-less .lrc in
+  the local library parsed to zero synced lines and surfaced as "no
+  lyrics"; it now rides the plain path and shows up like any unsynced text.
 - **Re-search lyrics** — a wrong auto-match (cover, live edit, remix) can
   now be stepped past: the banner menu gains **换一版歌词** (plus **恢复最佳
   匹配** to go back), which shows the next LRCLIB candidate. Alternate picks

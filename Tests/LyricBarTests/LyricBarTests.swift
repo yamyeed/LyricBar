@@ -206,4 +206,55 @@ final class LyricBarTests: XCTestCase {
         let plain = LyricsService.demoteMismatchedEdit(record(duration: 130, plain: "words"), duration: 100)
         XCTAssertEqual(plain.plainLyrics, "words", "plain records pass through untouched")
     }
+
+    // MARK: - Lyrics export to the local library
+
+    private var library: URL { LocalLyrics.directory }
+
+    override func setUp() {
+        super.setUp()
+        LocalLyrics.directoryOverride = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lyricbar-tests-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: LocalLyrics.directoryOverride ?? URL(fileURLWithPath: "/dev/null"))
+        LocalLyrics.directoryOverride = nil
+        super.tearDown()
+    }
+
+    func testLRCStringFormatting() {
+        let lines = [
+            LyricLine(id: 0, time: 5, text: "beta"),
+            LyricLine(id: 1, time: 62.5, text: "alpha"),
+            LyricLine(id: 2, time: -3, text: "clamped"),
+        ]
+        XCTAssertEqual(
+            LyricsService.lrcString(from: lines),
+            "[00:05.00]beta\n[01:02.50]alpha\n[00:00.00]clamped"
+        )
+    }
+
+    func testLocalLyricsSaveLoadRoundTrip() {
+        // Synced: what save() writes must come back as a synced record.
+        let synced = "[00:05.00]beta\n[01:02.50]alpha"
+        XCTAssertTrue(LocalLyrics.save(title: "Song", artist: "A/rtist", text: synced))
+        let loaded = LocalLyrics.load(title: "Song", artist: "A/rtist", cacheKey: "xyz")
+        XCTAssertEqual(loaded?.syncedLyrics, synced, "the sanitized '<title> - <artist>' name round-trips")
+        XCTAssertNil(loaded?.plainLyrics)
+
+        // Plain: no timestamps → must ride plainLyrics, not syncedLyrics.
+        XCTAssertTrue(LocalLyrics.save(title: "Song", artist: "A/rtist", text: "just\nwords"))
+        let plain = LocalLyrics.load(title: "Song", artist: "A/rtist", cacheKey: "xyz")
+        XCTAssertEqual(plain?.plainLyrics, "just\nwords")
+        XCTAssertNil(plain?.syncedLyrics, "timestamp-less text must not pose as synced")
+    }
+
+    func testLocalPlainRecordInterpretsAsPlainState() {
+        let record = LocalLyrics.record(from: "just\nwords", title: "Song", artist: "Artist")
+        guard case .plain(let lines) = LyricsService.interpret(record) else {
+            return XCTFail("a plain local file must yield .plain, got \(record)")
+        }
+        XCTAssertEqual(lines, ["just", "words"])
+    }
 }
