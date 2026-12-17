@@ -320,7 +320,7 @@ struct BannerView: View {
                 Text("玻璃").tag(BannerSettings.Background.glass)
                 Text("透明").tag(BannerSettings.Background.transparent)
             }
-            Toggle("第二行显示翻译", isOn: $settings.showTranslation)
+            Toggle("显示翻译", isOn: $settings.showTranslation)
             Button("字号 +") { settings.fontSize = min(40, settings.fontSize + 2) }
             Button("字号 −") { settings.fontSize = max(14, settings.fontSize - 2) }
             Menu("文字样式") {

@@ -72,6 +72,33 @@ enum LyricTranslator {
         "\(source.languageCode?.identifier ?? "?")→\(target.languageCode?.identifier ?? "?")"
     }
 
+    /// The full-list batch (expanded panel): every unique translatable
+    /// line in the session's language that is not cached yet, reordered
+    /// from the playing line forward (wrapping around) so the visible
+    /// part fills before the rest of the song.
+    static func pendingTextsForList(
+        _ texts: [String],
+        currentText: String?,
+        cached: Set<String>,
+        source: Locale.Language
+    ) -> [String] {
+        var unique: [String] = []
+        var seen = Set<String>()
+        for text in texts {
+            let key = key(for: text)
+            guard !key.isEmpty, seen.insert(key).inserted else { continue }
+            unique.append(key)
+        }
+        if let currentText, let index = unique.firstIndex(of: key(for: currentText)) {
+            unique = Array(unique[index...]) + Array(unique[..<index])
+        }
+        return unique.filter { text in
+            isTranslatable(text)
+                && !cached.contains(text)
+                && dominantLanguage(of: text)?.languageCode?.identifier == source.languageCode?.identifier
+        }
+    }
+
     private static func dominantLanguage(of text: String) -> Locale.Language? {
         guard let language = NLLanguageRecognizer.dominantLanguage(for: text) else { return nil }
         return Locale.Language(identifier: language.rawValue)

@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Created lazily so the widget's context menu (rendered before launch
     /// finishes) can reference it without force-unwrapping nil.
     private(set) lazy var bannerController = BannerController(store: store, settings: bannerSettings, subtitles: subtitleController)
-    private(set) lazy var expandedController = ExpandedPanelController(store: store)
+    private(set) lazy var expandedController = ExpandedPanelController(store: store, settings: bannerSettings)
 
     private var panel: LyricBarPanel!
     /// True while waiting for Music to start (a login-item launch, or after

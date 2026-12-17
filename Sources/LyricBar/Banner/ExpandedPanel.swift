@@ -24,10 +24,12 @@ final class ExpandedPanelController: ObservableObject {
     static let panelSize = NSSize(width: 420, height: 520)
 
     private let store: PlayerStore
+    private let settings: BannerSettings
     private var panel: ExpandedPanel?
 
-    init(store: PlayerStore) {
+    init(store: PlayerStore, settings: BannerSettings) {
         self.store = store
+        self.settings = settings
     }
 
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -79,7 +81,7 @@ final class ExpandedPanelController: ObservableObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.setFrameAutosaveName("LyricBarExpanded")
 
-        let host = NSHostingView(rootView: ExpandedLyricsView().environmentObject(store))
+        let host = NSHostingView(rootView: ExpandedLyricsView(settings: settings).environmentObject(store))
         host.frame = NSRect(origin: .zero, size: size)
         panel.contentView = host
 

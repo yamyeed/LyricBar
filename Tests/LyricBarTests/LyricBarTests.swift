@@ -251,6 +251,29 @@ final class LyricBarTests: XCTestCase {
         )
     }
 
+    func testPendingListRotatesToPlayingLineAndFilters() {
+        let pending = LyricTranslator.pendingTextsForList(
+            ["hello world", "♪", "second line", "hello world ", "你好", "goodbye world"],
+            currentText: "goodbye world",
+            cached: ["second line"],
+            source: Locale.Language(identifier: "en")
+        )
+        // Rotation starts at the playing line and wraps around; the symbol
+        // line, the cached line, the duplicate and the target-language line
+        // are all dropped.
+        XCTAssertEqual(pending, ["goodbye world", "hello world"])
+    }
+
+    func testPendingListKeepsOrderWithoutPlayingLine() {
+        let pending = LyricTranslator.pendingTextsForList(
+            ["alpha line", "", "beta line"],
+            currentText: nil,
+            cached: [],
+            source: Locale.Language(identifier: "en")
+        )
+        XCTAssertEqual(pending, ["alpha line", "beta line"])
+    }
+
     // MARK: - Local lyrics
 
     func testLocalLyricsSanitize() {

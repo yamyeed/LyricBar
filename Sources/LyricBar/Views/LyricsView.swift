@@ -6,16 +6,21 @@
 //  auto-scrolling in sync with playback. Click a line to jump there.
 //
 
-import SwiftUI
 import AppKit
+import NaturalLanguage
+import SwiftUI
+import Translation
 
 struct LyricsView: View {
 
     @EnvironmentObject var store: PlayerStore
     var mode: WidgetSizeMode = .large
+    /// Only the expanded panel opts in — the widget's own lyrics never
+    /// show translations.
+    var showsTranslation: Bool = false
 
     var body: some View {
-        LyricsContent(lyrics: store.lyrics, mode: mode)
+        LyricsContent(lyrics: store.lyrics, mode: mode, showsTranslation: showsTranslation)
     }
 }
 
@@ -24,6 +29,7 @@ struct LyricsContent: View {
     @EnvironmentObject var store: PlayerStore
     @ObservedObject var lyrics: LyricsController
     var mode: WidgetSizeMode = .large
+    var showsTranslation: Bool = false
 
     var body: some View {
         switch lyrics.state {
@@ -75,10 +81,11 @@ struct LyricsContent: View {
             // survive as untimed spacer entries.
             SyncedLyricsView(
                 lines: LyricTimeline.estimatedSyncedLines(from: lines, duration: store.snapshot.duration),
-                mode: mode
+                mode: mode,
+                showsTranslation: showsTranslation
             )
         case .synced(let lines):
-            SyncedLyricsView(lines: lines, mode: mode)
+            SyncedLyricsView(lines: lines, mode: mode, showsTranslation: showsTranslation)
         }
     }
 
@@ -99,6 +106,7 @@ struct SyncedLyricsView: View {
     @EnvironmentObject var store: PlayerStore
     let lines: [LyricLine]
     var mode: WidgetSizeMode = .large
+    var showsTranslation: Bool = false
 
     // Auto-follow. `scrollID` drives the scroll view through the declarative
     // `scrollPosition(id:)` API — `ScrollViewReader.scrollTo` silently no-ops
@@ -108,6 +116,12 @@ struct SyncedLyricsView: View {
     @State private var scrollID: Int?
     @State private var followPaused = false
     @State private var resumeTask: Task<Void, Never>?
+
+    // Panel translation state (macOS 15+; a no-op while showsTranslation
+    // is false — the widget never arms a session).
+    @State private var translationConfig: TranslationSession.Configuration?
+    @State private var translations: [String: String] = [:]
+    @State private var unavailablePairs: Set<String> = []
 
     private var fontSize: CGFloat {
         switch mode { case .large: return 23; case .wide: return 15; case .small: return 12.5 }
@@ -145,13 +159,22 @@ struct SyncedLyricsView: View {
                             // through the same offset the lookup uses.
                             store.seek(to: max(0, line.time - store.lyrics.offset))
                         } label: {
-                            Text(line.text)
-                                .font(.system(size: fontSize, weight: .bold))
-                                .foregroundStyle(.white.opacity(isActive ? 1.0 : 0.34))
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .scaleEffect(isActive ? 1.0 : 0.965, anchor: .leading)
-                                .contentShape(Rectangle())
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(line.text)
+                                    .font(.system(size: fontSize, weight: .bold))
+                                    .foregroundStyle(.white.opacity(isActive ? 1.0 : 0.34))
+                                    .multilineTextAlignment(.leading)
+                                if let translation = translationText(for: line) {
+                                    Text(translation)
+                                        .font(.system(size: fontSize * 0.52, weight: .medium))
+                                        .foregroundStyle(.white.opacity(isActive ? 0.62 : 0.28))
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .scaleEffect(isActive ? 1.0 : 0.965, anchor: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .id(line.id)
@@ -185,11 +208,31 @@ struct SyncedLyricsView: View {
             // New track: drop any stale scroll target and catch up at once.
             resumeFollow()
             scrollID = activeIndex
+            // Fresh song, fresh translations — then re-arm the session.
+            translations.removeAll()
+            prepareTranslation()
+        }
+        .onChange(of: showsTranslation) { _, enabled in
+            if enabled {
+                prepareTranslation()
+            } else {
+                translationConfig = nil
+            }
         }
         .onAppear {
             scrollID = activeIndex
+            prepareTranslation()
         }
         .mask(edgeFade)
+        .translationTask(translationConfig) { session in
+            await runTranslation(session)
+        }
+        .onChange(of: activeIndex) { _, _ in
+            // Each new section may speak another language (guest verses) —
+            // re-arm so its lines get their own batch once playback
+            // reaches them.
+            prepareTranslation()
+        }
     }
 
     private func isUserPhase(_ phase: ScrollPhase) -> Bool {
@@ -223,6 +266,72 @@ struct SyncedLyricsView: View {
                 withAnimation(.spring(response: 0.55, dampingFraction: 0.92)) {
                     scrollID = index
                 }
+            }
+        }
+    }
+
+    // MARK: - Panel translation (macOS 15+, on-device)
+
+    private var translationTarget: Locale.Language {
+        Locale.Language(identifier: Locale.preferredLanguages.first ?? "zh-Hans")
+    }
+
+    private func translationText(for line: LyricLine) -> String? {
+        guard showsTranslation else { return nil }
+        return translations[LyricTranslator.key(for: line.text)]
+    }
+
+    /// Arms one session for the whole list (playing line first). The task
+    /// translates every still-missing line in the session's language, then
+    /// resets the config so a new track or a reached new-language section
+    /// can re-arm.
+    private func prepareTranslation() {
+        guard showsTranslation, !lines.isEmpty else {
+            translationConfig = nil
+            return
+        }
+        guard translationConfig == nil, hasPendingTranslations() else { return }
+        // Seed the language from the playing line, or the first singable
+        // one before playback started.
+        let seed = lines.first(where: { $0.id == activeIndex })?.text
+            ?? lines.first(where: { LyricTranslator.isTranslatable($0.text) })?.text
+        guard let seed,
+              let detected = NLLanguageRecognizer.dominantLanguage(for: seed)
+        else { return }
+        let source = Locale.Language(identifier: detected.rawValue)
+        let target = translationTarget
+        guard source.languageCode?.identifier != target.languageCode?.identifier else { return }
+        guard !unavailablePairs.contains(LyricTranslator.pairKey(source: source, target: target)) else { return }
+        translationConfig = TranslationSession.Configuration(source: source, target: target)
+    }
+
+    private func hasPendingTranslations() -> Bool {
+        let target = translationTarget
+        return lines.contains { line in
+            let text = LyricTranslator.key(for: line.text)
+            return LyricTranslator.isTranslatable(text)
+                && translations[text] == nil
+                && LyricTranslator.needsTranslation(text, target: target)
+        }
+    }
+
+    private func runTranslation(_ session: TranslationSession) async {
+        defer { translationConfig = nil }
+        guard let source = translationConfig?.source else { return }
+        let pending = LyricTranslator.pendingTextsForList(
+            lines.map(\.text),
+            currentText: lines.first(where: { $0.id == activeIndex })?.text,
+            cached: Set(translations.keys),
+            source: source
+        )
+        for text in pending {
+            do {
+                translations[text] = try await session.translate(text).targetText
+            } catch {
+                // Missing language pack or unsupported pair — remember it so
+                // the panel stops re-arming the same doomed session.
+                unavailablePairs.insert(LyricTranslator.pairKey(source: source, target: translationTarget))
+                break
             }
         }
     }

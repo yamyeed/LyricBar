@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Expanded lyrics panel gains translation** — with 显示翻译 enabled, every
+  line in the expanded panel shows its on-device translation under the
+  original text. The whole song translates in one pass, playing line first;
+  sections in another language (guest verses) get their own batch once
+  playback reaches them. The widget's own lyrics view stays untouched.
 - **Banner translation quality pass** — the line already on screen when the
   banner (re)appears is translated immediately instead of waiting for the
   next line change; symbol-only lines (♪, ——, bare numbers) are skipped and

@@ -13,6 +13,7 @@ import SwiftUI
 struct ExpandedLyricsView: View {
 
     @EnvironmentObject var store: PlayerStore
+    @ObservedObject var settings: BannerSettings
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,7 +21,7 @@ struct ExpandedLyricsView: View {
             Rectangle()
                 .fill(Color.white.opacity(0.12))
                 .frame(height: 1)
-            LyricsView(mode: .large)
+            LyricsView(mode: .large, showsTranslation: settings.showTranslation)
         }
         .background {
             ZStack {
