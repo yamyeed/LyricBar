@@ -60,6 +60,7 @@ final class LyricsController: ObservableObject {
     private var currentTask: Task<Void, Never>?
 
     func trackDidChange(for snapshot: MusicSnapshot, loadNow: Bool) {
+        LyricsService.debugLog("trackDidChange pid=\(snapshot.persistentID) title=\(snapshot.title) dur=\(snapshot.duration) loadNow=\(loadNow)")
         currentTask?.cancel()
         loadedForID = nil
         offset = Self.loadOffset(for: snapshot.persistentID)
@@ -71,6 +72,7 @@ final class LyricsController: ObservableObject {
     }
 
     func ensureLoaded(for snapshot: MusicSnapshot) {
+        LyricsService.debugLog("ensureLoaded pid=\(snapshot.persistentID) loadedForID=\(loadedForID ?? "nil")")
         guard snapshot.hasTrack else {
             state = .unavailable
             return
@@ -94,10 +96,15 @@ final class LyricsController: ObservableObject {
 
         currentTask = Task { [weak self] in
             let result = await LyricsService.fetch(request, variant: wantedVariant)
+            LyricsService.debugLog("task done result=\(result) expected=\(expectedID)")
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
-                guard let self, self.loadedForID == expectedID else { return }
+                guard let self, self.loadedForID == expectedID else {
+                    LyricsService.debugLog("task DROPPED loadedForID=\(self?.loadedForID ?? "nil") expected=\(expectedID)")
+                    return
+                }
                 self.state = result
+                LyricsService.debugLog("state set → \(result)")
             }
         }
     }
@@ -219,12 +226,14 @@ enum LyricsService {
     private static let userAgent = "LyricBar/0.1 (macOS)"
 
     static func fetch(_ request: LyricsRequest, variant: Int = 0) async -> LyricsController.State {
+        Self.debugLog("fetch begin title=\(request.title) dur=\(request.duration) variant=\(variant) key=\(request.cacheKey)")
         // Variant 0: the automatic match — local library, cache, AMLL
         // TTML, then LRCLIB exact + search.
         if variant <= 0 {
             // 0. Local library — user-provided LRC wins over every online
             // source (and over the disk cache, so edits show up right away).
             if let local = LocalLyrics.load(title: request.title, artist: request.artist, cacheKey: request.cacheKey) {
+                Self.debugLog("local hit")
                 return interpret(local)
             }
 
@@ -235,8 +244,10 @@ enum LyricsService {
             // every later self-heal (even retry).
             if let cached = DiskCache.read(key: request.cacheKey),
                cachedRecordMatches(cached, request: request) {
+                Self.debugLog("cache hit synced=\(cached.syncedLyrics?.isEmpty == false) dur=\(cached.duration ?? -1)")
                 return interpret(cached)
             }
+            Self.debugLog("cache miss/bypass")
 
             // 2. AMLL TTML database — word-level karaoke timing.
             if let ttml = await AMLLService.fetchTTML(title: request.title, artist: request.artist, duration: request.duration) {
@@ -263,10 +274,12 @@ enum LyricsService {
             }
             let ranked = rankCandidates(dedupeRecords(pool), duration: request.duration)
             if let best = ranked.first {
+                Self.debugLog("search picked=\(best.trackName ?? "?") dur=\(best.duration ?? -1) synced=\(best.syncedLyrics?.isEmpty == false) pool=\(pool.count) reqDur=\(request.duration)")
                 let picked = demoteMismatchedEdit(best, duration: request.duration)
                 DiskCache.write(picked, key: request.cacheKey)
                 return interpret(picked)
             }
+            Self.debugLog("search empty reqDur=\(request.duration)")
 
             return .unavailable
         }
@@ -508,6 +521,21 @@ enum LyricsService {
             return abs((cached.duration ?? request.duration) - request.duration) <= 4
         }
         return abs((cached.duration ?? request.duration) - request.duration) <= 20
+    }
+
+    /// Temporary pipeline tracing — remove once the lookup regressions are
+    /// closed.
+    static func debugLog(_ line: String) {
+        let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        let url = URL(fileURLWithPath: "/tmp/lyricbar_lookup.log")
+        let stamped = "[\(stamp)] \(line)\n"
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            handle.write(stamped.data(using: .utf8)!)
+        } else {
+            try? stamped.data(using: .utf8)?.write(to: url)
+        }
     }
 
     /// True when the request that produced the current lyrics no longer
