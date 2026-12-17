@@ -182,6 +182,18 @@ final class LyricBarTests: XCTestCase {
         XCTAssertEqual(LyricsService.searchTitleVariants(for: "  "), [])
     }
 
+    func testSearchTitleCandidatesCoverBothChineseScripts() {
+        XCTAssertEqual(
+            LyricsService.searchTitleCandidates(for: "达尔文"),
+            ["达尔文", "達爾文"]
+        )
+        XCTAssertEqual(
+            LyricsService.searchTitleCandidates(for: "達爾文"),
+            ["達爾文", "达尔文"]
+        )
+        XCTAssertEqual(LyricsService.searchTitleCandidates(for: "Fortnight"), ["Fortnight"])
+    }
+
     // MARK: - Banner translation helpers
 
     func testTranslatableLineFilter() {

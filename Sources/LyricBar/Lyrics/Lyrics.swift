@@ -316,7 +316,7 @@ enum LyricsService {
         // Apple Music often appends soundtrack / version metadata to the
         // track title. LRCLIB indexes the shorter title, so only after the
         // exact query comes back empty, retry without trailing bracket groups.
-        for title in searchTitleVariants(for: request.title) {
+        for title in searchTitleCandidates(for: request.title) {
             let records = await searchRecords(trackName: title, artistName: request.artist)
             if !records.isEmpty { return records }
         }
@@ -369,6 +369,35 @@ enum LyricsService {
             guard !shortened.isEmpty, shortened != current else { break }
             variants.append(shortened)
             current = shortened
+        }
+        return variants
+    }
+
+    /// Every string worth querying: the bracket-stripped variants, each in
+    /// both Chinese scripts. LRCLIB indexes many Chinese entries only under
+    /// Traditional characters (达尔文 → 達爾文), so a Simplified-only query
+    /// misses them entirely — and Apple Music hands out Simplified titles.
+    static func searchTitleCandidates(for title: String) -> [String] {
+        var candidates: [String] = []
+        for base in searchTitleVariants(for: title) {
+            for candidate in scriptVariants(of: base) where !candidates.contains(candidate) {
+                candidates.append(candidate)
+            }
+        }
+        return candidates
+    }
+
+    /// The title in the other Chinese script (Simplified ↔ Traditional),
+    /// when the transform actually changes something.
+    static func scriptVariants(of title: String) -> [String] {
+        var variants = [title]
+        if let simplified = title.applyingTransform(StringTransform.traditionalSimplified, reverse: false),
+           simplified != title, !variants.contains(simplified) {
+            variants.append(simplified)
+        }
+        if let traditional = title.applyingTransform(StringTransform.traditionalSimplified, reverse: true),
+           traditional != title, !variants.contains(traditional) {
+            variants.append(traditional)
         }
         return variants
     }

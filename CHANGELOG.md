@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Simplified ↔ Traditional title search** — LRCLIB indexes many Chinese
+  entries only under Traditional characters, so Simplified titles from
+  Apple Music (达尔文) came back empty and the banner faded away on songs
+  whose lyrics clearly exist (達爾文: JJ Lin 246s synced). Titles are now
+  queried in both scripts after the bracket-stripped variants.
 - **Estimated-timeline honesty** — when a track only has plain-text lyrics
   (LRCLIB has no synced source; wrong-duration versions are demoted on
   purpose), the expanded panel header now says 未找到同步歌词 · 时间轴为估算

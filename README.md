@@ -174,8 +174,8 @@ tccutil reset AppleEvents app.lyricbar.macos
   长期第三方 mini player 验证过的路子——无 MusicKit 授权流程、无私有 API。
 - **Lyrics** — 本地 LRC → 磁盘缓存 → AMLL TTML（逐字）→ LRCLIB 精确匹配 →
   LRCLIB 模糊搜索，五级来源；完整歌名没有结果时，会逐级去掉 Apple Music
-  末尾的版本 / 影视括号信息再查。只有纯文本歌词时按曲长均摊出估算时间轴，
-  横幅和大歌词视图照常滚动。
+  末尾的版本 / 影视括号信息再查，且中文曲名简繁体各查一遍。只有纯文本
+  歌词时按曲长均摊出估算时间轴，横幅和大歌词视图照常滚动。
 
 ```
 Sources/LyricBar
