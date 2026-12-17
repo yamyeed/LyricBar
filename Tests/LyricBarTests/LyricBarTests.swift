@@ -273,6 +273,36 @@ final class LyricBarTests: XCTestCase {
         )
     }
 
+    func testMergedPoolHelpers() {
+        let liveRecord = LyricsService.LRCRecord(
+            trackName: "刻不容缓 (Live)", artistName: "李克勤／容祖儿", duration: 245.65,
+            instrumental: false, plainLyrics: "词", syncedLyrics: "[00:01]词", ttmlLyrics: nil
+        )
+        let exactSynced = LyricsService.LRCRecord(
+            trackName: "刻不容緩", artistName: "容祖兒", duration: 256,
+            instrumental: false, plainLyrics: "詞", syncedLyrics: "[00:01]詞", ttmlLyrics: nil
+        )
+        let plainOnly = LyricsService.LRCRecord(
+            trackName: "刻不容缓", artistName: "李克勤 & 容祖儿", duration: 256,
+            instrumental: false, plainLyrics: "词", syncedLyrics: nil, ttmlLyrics: nil
+        )
+
+        // The Simplified pool's only synced record is a different edit —
+        // not worth stopping for; an exact-duration sync is.
+        XCTAssertFalse(LyricsService.hasTightSyncedMatch([liveRecord], duration: 255.4))
+        XCTAssertTrue(LyricsService.hasTightSyncedMatch([liveRecord, exactSynced], duration: 255.4))
+        XCTAssertFalse(LyricsService.hasTightSyncedMatch([plainOnly], duration: 255.4))
+
+        // The same entry returned by several query spellings collapses.
+        let merged = LyricsService.dedupeRecords([liveRecord, exactSynced, liveRecord])
+        XCTAssertEqual(merged.count, 2)
+
+        // Ranking across the merged pool puts the exact-duration sync first
+        // even though the live record arrived earlier.
+        let ranked = LyricsService.rankCandidates([liveRecord, exactSynced, plainOnly], duration: 255.4)
+        XCTAssertEqual(ranked.first?.trackName, "刻不容緩")
+    }
+
     // MARK: - Banner translation helpers
 
     func testTranslatableLineFilter() {

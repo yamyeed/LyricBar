@@ -272,7 +272,7 @@ enum LyricsService {
         // list — bypasses local files, the disk cache and AMLL so a wrong
         // auto-match can always be stepped past. Never written to the
         // cache, so the automatic match stays untouched for next time.
-        let ranked = rankCandidates(await searchRecords(request), duration: request.duration)
+        let ranked = rankCandidates(await searchAllCandidates(request), duration: request.duration)
         guard !ranked.isEmpty else { return .unavailable }
         let picked = demoteMismatchedEdit(ranked[variant % ranked.count], duration: request.duration)
         return interpret(picked)
@@ -319,22 +319,52 @@ enum LyricsService {
     }
 
     private static func search(_ request: LyricsRequest) async -> LRCRecord? {
-        let ranked = rankCandidates(await searchRecords(request), duration: request.duration)
+        let ranked = rankCandidates(await searchAllCandidates(request), duration: request.duration)
         return ranked.first.map { demoteMismatchedEdit($0, duration: request.duration) }
     }
 
-    private static func searchRecords(_ request: LyricsRequest) async -> [LRCRecord] {
+    /// Runs every query in the variant matrix and MERGES the pools before
+    /// ranking. Picking the first non-empty pool instead lets an
+    /// artist-locked Simplified pool (whose only synced record is a
+    /// different edit, demoted to an estimate) shadow a Traditional pool
+    /// holding an exact-duration synced match for the same song — observed
+    /// on 刻不容缓: the Simplified pool demoted its 245.65s live sync while
+    /// a 256s synced match sat in the Traditional pool.
+    private static func searchAllCandidates(_ request: LyricsRequest) async -> [LRCRecord] {
         // Covers and Chinese-script mismatch are the two recurring ways a
         // perfectly indexed song hides from an exact query: LRCLIB indexes
         // the shorter title (strip Apple Music suffixes), often under
         // Traditional characters (愛一個人), frequently under the ORIGINAL
         // performer for covers — so after the title×artist-script matrix
         // fails, retry title-only and let duration ranking decide.
+        var collected: [LRCRecord] = []
         for query in searchQueryVariants(for: request) {
             let records = await searchRecords(trackName: query.title, artistName: query.artist)
-            if !records.isEmpty { return records }
+            guard !records.isEmpty else { continue }
+            collected.append(contentsOf: records)
+            // An almost exact-duration synced match cannot be beaten by a
+            // wider net — stop widening as soon as one shows up.
+            if hasTightSyncedMatch(collected, duration: request.duration) { break }
         }
-        return []
+        return dedupeRecords(collected)
+    }
+
+    /// True when the pool contains synced lyrics whose duration is within
+    /// the demotion tolerance of the track — a match worth stopping for.
+    static func hasTightSyncedMatch(_ records: [LRCRecord], duration: Double) -> Bool {
+        records.contains { record in
+            record.syncedLyrics?.isEmpty == false
+                && abs((record.duration ?? 0) - duration) <= 4
+        }
+    }
+
+    /// Distinct records only — the same LRCLIB entry often shows up under
+    /// several query spellings.
+    static func dedupeRecords(_ records: [LRCRecord]) -> [LRCRecord] {
+        var seen = Set<String>()
+        return records.filter { record in
+            seen.insert("\(record.trackName ?? "")|\(record.artistName ?? "")|\(record.duration ?? 0)").inserted
+        }
     }
 
     /// The ordered query matrix: title variants × artist scripts, then the

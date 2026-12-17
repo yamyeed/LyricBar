@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Merged search pools** — queries ran "first non-empty pool wins", so an
+  artist-locked Simplified pool whose only synced record was a different
+  edit (demoted to an estimate) shadowed a Traditional pool holding an
+  exact-duration synced match for the same song (observed on 刻不容缓:
+  245.65s live demoted while 256s synced sat unqueried). All pools now
+  merge, dedupe, and rank together; widening stops early once an
+  exact-duration sync shows up.
 - **Artist-script folding and cover fallback** — 愛一個人 was indexed under
   容祖兒 (Traditional) while Apple Music reports 容祖儿&李克勤
   (Simplified); the search folded the title's script but not the artist's,
