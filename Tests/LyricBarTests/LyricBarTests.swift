@@ -204,10 +204,16 @@ final class LyricBarTests: XCTestCase {
         )
         XCTAssertFalse(LyricsService.cachedRecordMatches(poisoned, request: request))
 
-        // Legit: same song, different version (live), even with a big
-        // duration gap — the name still matches after script folding.
+        // Same song, different version (live), demoted to plain at cache
+        // time with a big duration gap: no longer trusted — newer searches
+        // may find a true synced match.
         let studioRequest = LyricsRequest(title: "一千个世纪", artist: "五月天", album: "为爱而生", duration: 302, cacheKey: "pid-a")
-        XCTAssertTrue(LyricsService.cachedRecordMatches(poisoned, request: studioRequest))
+        XCTAssertFalse(LyricsService.cachedRecordMatches(poisoned, request: studioRequest))
+
+        // The same demoted record but cached WITH sync is a real match.
+        var syncedLive = poisoned
+        syncedLive.syncedLyrics = "[00:01]词"
+        XCTAssertTrue(LyricsService.cachedRecordMatches(syncedLive, request: studioRequest))
 
         // Traditional-script records stay cache-hits for Simplified titles.
         let traditional = LyricsService.LRCRecord(

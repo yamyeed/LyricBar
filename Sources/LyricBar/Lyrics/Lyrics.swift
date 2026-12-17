@@ -492,8 +492,11 @@ enum LyricsService {
 
     /// A cached record is trustworthy when its own metadata still
     /// describes the requested track. Name decides (compared in both
-    /// scripts); records without a name fall back to the duration
-    /// tolerance AMLL uses.
+    /// scripts) — but a sync-less record whose duration is off by more
+    /// than the demotion tolerance is a "best available at the time"
+    /// demotion: the search may now find a true match, so it must not
+    /// block. Records without a name fall back to the duration tolerance
+    /// AMLL uses.
     static func cachedRecordMatches(_ cached: LRCRecord, request: LyricsRequest) -> Bool {
         if let name = cached.trackName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
             func normalized(_ value: String) -> String {
@@ -502,7 +505,9 @@ enum LyricsService {
             }
             let recordName = normalized(name)
             let requestedTitle = normalized(request.title)
-            return recordName.contains(requestedTitle) || requestedTitle.contains(recordName)
+            guard recordName.contains(requestedTitle) || requestedTitle.contains(recordName) else { return false }
+            if cached.syncedLyrics?.isEmpty == false { return true }
+            return abs((cached.duration ?? request.duration) - request.duration) <= 4
         }
         return abs((cached.duration ?? request.duration) - request.duration) <= 20
     }
