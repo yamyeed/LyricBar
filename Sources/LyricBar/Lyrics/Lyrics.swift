@@ -324,22 +324,44 @@ enum LyricsService {
     }
 
     private static func searchRecords(_ request: LyricsRequest) async -> [LRCRecord] {
-        // Apple Music often appends soundtrack / version metadata to the
-        // track title. LRCLIB indexes the shorter title, so only after the
-        // exact query comes back empty, retry without trailing bracket groups.
-        for title in searchTitleCandidates(for: request.title) {
-            let records = await searchRecords(trackName: title, artistName: request.artist)
+        // Covers and Chinese-script mismatch are the two recurring ways a
+        // perfectly indexed song hides from an exact query: LRCLIB indexes
+        // the shorter title (strip Apple Music suffixes), often under
+        // Traditional characters (愛一個人), frequently under the ORIGINAL
+        // performer for covers — so after the title×artist-script matrix
+        // fails, retry title-only and let duration ranking decide.
+        for query in searchQueryVariants(for: request) {
+            let records = await searchRecords(trackName: query.title, artistName: query.artist)
             if !records.isEmpty { return records }
         }
         return []
     }
 
-    private static func searchRecords(trackName: String, artistName: String) async -> [LRCRecord] {
+    /// The ordered query matrix: title variants × artist scripts, then the
+    /// same titles artist-less (cover fallback).
+    static func searchQueryVariants(for request: LyricsRequest) -> [(title: String, artist: String?)] {
+        let titles = searchTitleCandidates(for: request.title)
+        let artists = scriptVariants(of: request.artist)
+        var queries: [(title: String, artist: String?)] = []
+        var seen = Set<String>()
+        func push(_ title: String, _ artist: String?) {
+            let key = "\(title)\u{1}\(artist ?? "*")"
+            if seen.insert(key).inserted { queries.append((title, artist)) }
+        }
+        for title in titles {
+            for artist in artists { push(title, artist) }
+        }
+        for title in titles { push(title, nil) }
+        return queries
+    }
+
+    private static func searchRecords(trackName: String, artistName: String?) async -> [LRCRecord] {
         var components = URLComponents(string: "https://lrclib.net/api/search")!
-        components.queryItems = [
-            URLQueryItem(name: "track_name", value: trackName),
-            URLQueryItem(name: "artist_name", value: artistName)
-        ]
+        var queryItems = [URLQueryItem(name: "track_name", value: trackName)]
+        if let artistName, !artistName.isEmpty {
+            queryItems.append(URLQueryItem(name: "artist_name", value: artistName))
+        }
+        components.queryItems = queryItems
         guard let url = components.url,
               let (data, response) = try? await perform(url),
               response.statusCode == 200,

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Artist-script folding and cover fallback** — 愛一個人 was indexed under
+  容祖兒 (Traditional) while Apple Music reports 容祖儿&李克勤
+  (Simplified); the search folded the title's script but not the artist's,
+  so the lookup missed and the banner faded away. Queries now fold both
+  fields in every combination, and a final title-only tier catches songs
+  indexed under the original performer of a cover (duration ranking and
+  the demotion rule still guard against wrong-version matches).
 - **Consistency hardening at the source** — the player snapshot now takes
   `properties of current track` in a single Apple Event (per-property
   queries re-resolved the lazy track reference and could return a mixed

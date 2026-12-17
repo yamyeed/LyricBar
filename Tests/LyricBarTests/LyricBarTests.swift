@@ -248,6 +248,31 @@ final class LyricBarTests: XCTestCase {
         XCTAssertTrue(LyricsService.needsRequestRefresh(loadedRequest: request, snapshot: corrected))
     }
 
+    func testSearchQueryVariantsCoverArtistScriptsAndRelaxedArtist() {
+        let request = LyricsRequest(
+            title: "爱一个人(LiveInHongKong/2015)", artist: "容祖儿&李克勤",
+            album: "Love in L.A.", duration: 197, cacheKey: "pid-love"
+        )
+        XCTAssertEqual(
+            LyricsService.searchQueryVariants(for: request).map { "\($0.title)|\($0.artist ?? "*")" },
+            [
+                "爱一个人(LiveInHongKong/2015)|容祖儿&李克勤",
+                "爱一个人(LiveInHongKong/2015)|容祖兒&李克勤",
+                "愛一個人(LiveInHongKong/2015)|容祖儿&李克勤",
+                "愛一個人(LiveInHongKong/2015)|容祖兒&李克勤",
+                "爱一个人|容祖儿&李克勤",
+                "爱一个人|容祖兒&李克勤",
+                "愛一個人|容祖儿&李克勤",
+                "愛一個人|容祖兒&李克勤",
+                // Cover fallback: title-only, ranked by duration downstream.
+                "爱一个人(LiveInHongKong/2015)|*",
+                "愛一個人(LiveInHongKong/2015)|*",
+                "爱一个人|*",
+                "愛一個人|*",
+            ]
+        )
+    }
+
     // MARK: - Banner translation helpers
 
     func testTranslatableLineFilter() {
