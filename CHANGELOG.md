@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`lyricbar://top`** — scriptable toggle for 悬浮在最上层, and the state
+  dump now reports `keepOnTop`. The desktop layer intentionally hides
+  behind app windows and full-screen Spaces (like Apple's own desktop
+  widgets), so scripts needed a way to pull the widget back above
+  everything.
 - **Expanded lyrics panel gains translation** — with 显示翻译 enabled, every
   line in the expanded panel shows its on-device translation under the
   original text. The whole song translates in one pass, playing line first;

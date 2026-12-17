@@ -136,6 +136,7 @@ open "lyricbar://toggle"     # 显示/隐藏小组件        lyricbar://show · 
 open "lyricbar://favorite"   # ⭐ 收藏当前歌曲
 open "lyricbar://research"   # 歌词换一版（下一个 LRCLIB 候选）；lyricbar://research-reset 回到自动匹配
 open "lyricbar://retry"      # 重新加载当前歌词（网络恢复或放入本地 LRC 后）
+open "lyricbar://top"        # 小组件悬浮在最上层（再执行回到桌面层）
 open "lyricbar://export"     # 当前歌词导出到本地库（<title> - <artist>.lrc）
 open "lyricbar://dump"       # 播放器状态写入 /tmp/lyricbar_state.json (JSON)
 open "lyricbar://snapshot"   # 小组件截图存到 /tmp/lyricbar_snapshot.png
@@ -209,6 +210,7 @@ Sources/LyricBar
 | 不想随 Music 自动显示/隐藏 | 右键关闭 **Launch at Login**；只关闭退出联动则关 **Hide when Music quits** |
 | 控制没反应 | 授予 Automation 权限（见上） |
 | Apple Music 显示“无可用歌词” | 不影响 LyricBar：它独立查询 AMLL/LRCLIB，不读取 Apple Music 的歌词状态 |
+| Music 全屏或窗口挡住时看不到小组件 | 桌面层会被普通窗口盖住、全屏 Space 不显示（同苹果桌面小组件）；右键 → **悬浮在最上层**，或 `open "lyricbar://top"` |
 | 这首歌没歌词或查询临时失败 | 大歌词视图点 **Retry**，或横幅右键 → **重新加载歌词**；也可以放一份自己的 LRC |
 | 歌词匹配错了（翻唱/现场版） | 横幅右键 → **换一版歌词**，不对再点；**恢复最佳匹配** 回到自动结果 |
 | 找到对的版本后永久生效 | 横幅右键 → **导出歌词到本地库** — 存进本地 LRC 库，之后永远优先用它 |

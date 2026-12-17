@@ -356,6 +356,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             store.positionLocked = true
         case "unlock":
             store.positionLocked = false
+        case "top":
+            // Scriptable escape hatch for the invisible-widget case: the
+            // desktop layer hides behind app windows and full-screen
+            // Spaces, so scripts must be able to pull it above everything.
+            store.keepOnTop.toggle()
         case "size":
             if let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name.lowercased() == "value" })?.value,
@@ -653,6 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "musicDormant": dormant,
             "lyricsMode": store.showLyrics,
             "widgetSize": currentWidgetSize.rawValue,
+            "keepOnTop": store.keepOnTop,
             "bannerVisible": bannerController.isVisible,
             "expandedVisible": expandedController.isVisible,
             "restoreWidgetWithMusic": restoreWidgetWithMusic,
