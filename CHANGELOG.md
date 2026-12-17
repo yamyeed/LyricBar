@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 — 2026-12-17
 
 - **Find lyrics behind Apple Music title suffixes** — when an exact LRCLIB
   search returns nothing, LyricBar now retries without trailing soundtrack /
