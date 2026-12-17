@@ -58,12 +58,11 @@ struct ExpandedLyricsView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(.white.opacity(0.45))
                         .lineLimit(1)
-                } else {
-                    Text(store.snapshot.artist)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
                 }
+                Text(store.snapshot.artist)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
             }
             Spacer()
             Button {

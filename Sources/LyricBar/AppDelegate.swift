@@ -63,6 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var snapWork: DispatchWorkItem?
     private var suppressSnap = false
+    /// URL events can arrive before `applicationDidFinishLaunching` builds
+    /// the panel — handlers dereference it. Queue until setup completes.
+    private var pendingURLs: [URL] = []
+    private var readyForURLs = false
 
     /// The native desktop-widget grid, measured from macOS's own widgets:
     /// slots start 8 pt from the left, 41 pt from the top, on a 180 pt pitch.
@@ -157,6 +161,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.panel?.invalidateShadow() }
             .store(in: &cancellables)
+
+        // Drained last so every handler (dumpState, toggle, …) sees a fully
+        // built panel even when the URL raced the launch.
+        readyForURLs = true
+        let queued = pendingURLs
+        pendingURLs.removeAll()
+        for url in queued { handle(url) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -307,7 +318,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: - lyricbar:// URL scheme (scripting & automation)
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls { handle(url) }
+        for url in urls {
+            if readyForURLs { handle(url) } else { pendingURLs.append(url) }
+        }
     }
 
     private func handle(_ url: URL) {
@@ -654,7 +667,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "favorited": s.favorited,
             "hasArtwork": store.artwork != nil,
             "lyrics": lyricsDescription,
-            "widgetVisible": panel.isVisible,
+            "widgetVisible": panel?.isVisible ?? false,
             "musicDormant": dormant,
             "lyricsMode": store.showLyrics,
             "widgetSize": currentWidgetSize.rawValue,
@@ -690,7 +703,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// The widget's frame in top-left-origin screen coordinates,
     /// ready for `screencapture -R`.
     private func captureRect() -> [Double] {
-        guard let screen = panel.screen ?? NSScreen.screens.first else { return [] }
+        guard let panel, let screen = panel.screen ?? NSScreen.screens.first else { return [] }
         let frame = panel.frame
         let x = frame.origin.x - screen.frame.origin.x
         let y = screen.frame.maxY - frame.maxY
