@@ -182,6 +182,75 @@ final class LyricBarTests: XCTestCase {
         XCTAssertEqual(LyricsService.searchTitleVariants(for: "  "), [])
     }
 
+    // MARK: - Banner translation helpers
+
+    func testTranslatableLineFilter() {
+        XCTAssertFalse(LyricTranslator.isTranslatable(""))
+        XCTAssertFalse(LyricTranslator.isTranslatable("   \n"))
+        XCTAssertFalse(LyricTranslator.isTranslatable("♪ ♫ ♬"))
+        XCTAssertFalse(LyricTranslator.isTranslatable("—— ※"))
+        XCTAssertFalse(LyricTranslator.isTranslatable("2024"))
+        XCTAssertFalse(LyricTranslator.isTranslatable("1 2 3..."))
+        XCTAssertTrue(LyricTranslator.isTranslatable("想见你想见你想见你"))
+        XCTAssertTrue(LyricTranslator.isTranslatable("♪ but I love you ♪"))
+        XCTAssertTrue(LyricTranslator.isTranslatable("abc 123"))
+    }
+
+    func testTranslationKeyTrimsWhitespace() {
+        XCTAssertEqual(LyricTranslator.key(for: "  hello world \n"), "hello world")
+    }
+
+    func testNeedsTranslationSkipsTargetLanguage() {
+        let zh = Locale.Language(identifier: "zh-Hans")
+        XCTAssertTrue(LyricTranslator.needsTranslation("hello world", target: zh))
+        XCTAssertFalse(LyricTranslator.needsTranslation("你好世界", target: zh))
+        XCTAssertFalse(LyricTranslator.needsTranslation("", target: zh), "undetectable lines must not translate")
+    }
+
+    func testPendingTranslationWindowFiltersAndDedupes() {
+        let lines = [
+            BannerLine(id: 0, text: "first line", start: 0, end: 1, words: nil),
+            BannerLine(id: 1, text: "♪ ♪", start: 1, end: 2, words: nil),
+            BannerLine(id: 2, text: " second line ", start: 2, end: 3, words: nil),
+            BannerLine(id: 3, text: "你好世界", start: 3, end: 4, words: nil),
+            BannerLine(id: 4, text: "first line", start: 4, end: 5, words: nil),
+            BannerLine(id: 5, text: "third line", start: 5, end: 6, words: nil),
+        ]
+        let pending = LyricTranslator.pendingTexts(
+            startingAt: 0,
+            in: lines,
+            cached: ["second line"],
+            source: Locale.Language(identifier: "en")
+        )
+        // Skips: symbol-only line, cached line (trimmed), target-language
+        // line, duplicate of the current line. Keeps current + look-ahead.
+        XCTAssertEqual(pending, ["first line", "third line"])
+    }
+
+    func testPendingTranslationWindowRespectsLimit() {
+        let lines = (0..<10).map { index in
+            BannerLine(id: index, text: "line \(index)", start: Double(index), end: Double(index) + 1, words: nil)
+        }
+        let pending = LyricTranslator.pendingTexts(
+            startingAt: 2,
+            in: lines,
+            cached: [],
+            source: Locale.Language(identifier: "en")
+        )
+        XCTAssertEqual(pending.count, 5)
+        XCTAssertEqual(pending.first, "line 2")
+    }
+
+    func testTranslationPairKeyUsesLanguageCode() {
+        XCTAssertEqual(
+            LyricTranslator.pairKey(
+                source: Locale.Language(identifier: "en-US"),
+                target: Locale.Language(identifier: "zh-Hans")
+            ),
+            "en→zh"
+        )
+    }
+
     // MARK: - Local lyrics
 
     func testLocalLyricsSanitize() {

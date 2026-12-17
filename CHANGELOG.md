@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Banner translation quality pass** — the line already on screen when the
+  banner (re)appears is translated immediately instead of waiting for the
+  next line change; symbol-only lines (♪, ——, bare numbers) are skipped and
+  keep the next-line fallback; a language pair with a missing pack is
+  remembered instead of failing again on every line; and the look-ahead
+  batch only picks lines in the session's own language, so mixed-language
+  songs no longer abort a batch mid-way.
+
 ## 0.1.7 — 2026-12-17
 
 - **Find lyrics behind Apple Music title suffixes** — when an exact LRCLIB

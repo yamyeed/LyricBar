@@ -39,6 +39,10 @@ struct BannerView: View {
     // Translation state (macOS 15+ only; harmless elsewhere).
     @State private var translationConfig: TranslationSession.Configuration?
     @State private var translations: [String: String] = [:]
+    /// Language pairs whose session failed (missing pack, unsupported
+    /// pair) — remembered so arm attempts stop instead of failing again
+    /// on every line.
+    @State private var unavailablePairs: Set<String> = []
     /// Brief success feedback for the export menu item.
     @State private var exportSucceeded = false
 
@@ -81,7 +85,8 @@ struct BannerView: View {
 
     private var translationText: String? {
         guard settings.showTranslation else { return nil }
-        return translations[currentLine?.text ?? ""]
+        guard let text = currentLine?.text else { return nil }
+        return translations[LyricTranslator.key(for: text)]
     }
 
     var body: some View {
@@ -96,7 +101,9 @@ struct BannerView: View {
             .onChange(of: settings.width) {
                 controller.applyLayoutSize(animate: true)
             }
-            .onChange(of: currentLine?.text) { _, text in
+            // initial: true translates the line that is already on screen
+            // when the banner (re)appears, not just later line changes.
+            .onChange(of: currentLine?.text, initial: true) { _, text in
                 prepareTranslation(for: text)
             }
             .onChange(of: store.snapshot.persistentID) { _, _ in
@@ -194,21 +201,29 @@ struct BannerView: View {
 
     // MARK: - Translation (macOS 15+, on-device)
 
+    /// The locale language translations aim at — the user's primary
+    /// system language.
+    private var translationTarget: Locale.Language {
+        Locale.Language(identifier: Locale.preferredLanguages.first ?? "zh-Hans")
+    }
+
     /// Arms a translation session for the current line. The session task
     /// translates the current line plus a look-ahead window, then resets
     /// the config to nil so the next batch re-arms it.
     private func prepareTranslation(for text: String?) {
-        guard settings.showTranslation,
-              let text, !text.isEmpty,
-              translations[text] == nil
-        else {
-            if !settings.showTranslation { translationConfig = nil }
+        guard settings.showTranslation else {
+            translationConfig = nil
             return
         }
-        guard let source = NLLanguageRecognizer.dominantLanguage(for: text) else { return }
-        let target = Locale.Language(identifier: Locale.preferredLanguages.first ?? "zh-Hans")
-        let sourceLang = Locale.Language(identifier: source.rawValue)
+        let text = LyricTranslator.key(for: text ?? "")
+        guard LyricTranslator.isTranslatable(text),
+              translations[text] == nil
+        else { return }
+        guard let detected = NLLanguageRecognizer.dominantLanguage(for: text) else { return }
+        let sourceLang = Locale.Language(identifier: detected.rawValue)
+        let target = translationTarget
         guard sourceLang.languageCode?.identifier != target.languageCode?.identifier else { return }
+        guard !unavailablePairs.contains(LyricTranslator.pairKey(source: sourceLang, target: target)) else { return }
         if translationConfig == nil {
             translationConfig = TranslationSession.Configuration(source: sourceLang, target: target)
         }
@@ -216,34 +231,35 @@ struct BannerView: View {
 
     @available(macOS 15, *)
     private func runTranslation(_ session: TranslationSession) async {
-        let pending = pendingTranslationTexts()
+        defer { translationConfig = nil }
+        guard let source = translationConfig?.source else { return }
+        let pending = pendingTranslationTexts(source: source)
         for text in pending {
             do {
                 let response = try await session.translate(text)
                 translations[text] = response.targetText
             } catch {
                 // Missing language pack or unsupported pair — stop retrying
-                // until the language pair changes.
-                translationConfig = nil
-                return
+                // and remember the pair so later lines don't re-arm the
+                // same doomed session.
+                unavailablePairs.insert(LyricTranslator.pairKey(source: source, target: translationTarget))
+                break
             }
         }
-        translationConfig = nil
     }
 
-    /// The current line plus up to four upcoming lines that have no
-    /// translation yet.
-    private func pendingTranslationTexts() -> [String] {
-        guard let current = currentLine else { return [] }
-        guard let index = timeline.lines.firstIndex(where: { $0.id == current.id }) else { return [] }
-        var pending: [String] = []
-        for line in timeline.lines[index...] {
-            if pending.count >= 5 { break }
-            if translations[line.text] == nil, !pending.contains(line.text) {
-                pending.append(line.text)
-            }
-        }
-        return pending
+    /// The current line plus up to four upcoming lines that still need a
+    /// translation in this session's language.
+    private func pendingTranslationTexts(source: Locale.Language) -> [String] {
+        guard let current = currentLine,
+              let index = timeline.lines.firstIndex(where: { $0.id == current.id })
+        else { return [] }
+        return LyricTranslator.pendingTexts(
+            startingAt: index,
+            in: timeline.lines,
+            cached: Set(translations.keys),
+            source: source
+        )
     }
 
     // MARK: - Unlock pill
