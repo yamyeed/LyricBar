@@ -165,6 +165,23 @@ final class LyricBarTests: XCTestCase {
         XCTAssertEqual(lines[3].text, "alpha")
     }
 
+    func testSearchTitleVariantsStripAppleMusicSuffixes() {
+        XCTAssertEqual(
+            LyricsService.searchTitleVariants(for: "想见你想见你想见你 (电视剧《想见你》片尾曲)"),
+            ["想见你想见你想见你 (电视剧《想见你》片尾曲)", "想见你想见你想见你"]
+        )
+        XCTAssertEqual(
+            LyricsService.searchTitleVariants(for: "Song (Live) [Remaster]"),
+            ["Song (Live) [Remaster]", "Song (Live)", "Song"]
+        )
+        XCTAssertEqual(
+            LyricsService.searchTitleVariants(for: "歌曲（现场版）"),
+            ["歌曲（现场版）", "歌曲"]
+        )
+        XCTAssertEqual(LyricsService.searchTitleVariants(for: "Fortnight"), ["Fortnight"])
+        XCTAssertEqual(LyricsService.searchTitleVariants(for: "  "), [])
+    }
+
     // MARK: - Local lyrics
 
     func testLocalLyricsSanitize() {
@@ -256,6 +273,42 @@ final class LyricBarTests: XCTestCase {
             return XCTFail("a plain local file must yield .plain, got \(record)")
         }
         XCTAssertEqual(lines, ["just", "words"])
+    }
+
+    @MainActor
+    func testRetryReloadsCurrentTrack() async {
+        let snapshot = MusicSnapshot(title: "Retry Song", artist: "Artist", persistentID: "retry-id")
+        let controller = LyricsController()
+        controller.trackDidChange(for: snapshot, loadNow: false)
+
+        XCTAssertTrue(LocalLyrics.save(
+            title: snapshot.title, artist: snapshot.artist, text: "[00:01]first"
+        ))
+        controller.retry(for: snapshot)
+        XCTAssertEqual(controller.state, .loading)
+        let loadedFirst = await waitForLyric("first", in: controller)
+        XCTAssertTrue(loadedFirst)
+
+        // A second retry on the same persistent ID must really run the whole
+        // lookup again rather than stopping at the old loadedForID guard.
+        XCTAssertTrue(LocalLyrics.save(
+            title: snapshot.title, artist: snapshot.artist, text: "[00:01]second"
+        ))
+        controller.retry(for: snapshot)
+        let loadedSecond = await waitForLyric("second", in: controller)
+        XCTAssertTrue(loadedSecond)
+    }
+
+    @MainActor
+    private func waitForLyric(_ expected: String, in controller: LyricsController) async -> Bool {
+        for _ in 0..<100 {
+            if case .synced(let lines) = controller.state,
+               lines.contains(where: { $0.text == expected }) {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return false
     }
 
     // MARK: - Banner appearance settings

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **Find lyrics behind Apple Music title suffixes** — when an exact LRCLIB
+  search returns nothing, LyricBar now retries without trailing soundtrack /
+  version bracket groups (full-width brackets included). This fixes tracks
+  such as 八三夭's “想见你想见你想见你 (电视剧《想见你》片尾曲)”, whose base
+  title has synced LRCLIB matches even though the full Apple Music title has
+  none.
+- **Full Music companion lifecycle** — a one-time hidden login-item setup
+  lets LyricBar wait for Music after login. Opening Music restores the
+  widget, banner and expanded panel if they were previously visible;
+  quitting Music hides all three after a short grace period. Both the login
+  item and the quit-following behavior remain user-configurable.
+- **Recover missing lyrics without changing tracks** — the unavailable state
+  now explains that Apple Music's own lyrics status is independent, and
+  offers Retry and the local LRC folder. The banner menu and
+  `lyricbar://retry` can also re-run the current lookup after a transient
+  network failure or after adding a local file.
+
 ## 0.1.6 — 2026-12-15
 
 - **External subtitles for local video (v1)** — the banner can now ride

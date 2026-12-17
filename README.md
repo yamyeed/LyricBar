@@ -63,8 +63,8 @@
 - 📐 **三种官方尺寸** — small / medium / large，与 macOS 自家小组件同规格，
   右键菜单切换。
 - 🖼 **封面总能加载** — 先取本地封面；流媒体曲目没有时自动问 Apple 目录。
-- 👻 **Music 关了也活着** — 小组件保留最后一首歌的封面；悬停出现 Resume 按钮，
-  一键唤回 Music 接着放。
+- 🔄 **随 Music 启停** — 隐藏登录项在后台等待；Music 打开时自动显示小组件、
+  歌词横幅和之前展开的面板，Music 退出 3 秒后一起隐藏，下次打开再恢复。
 - 🫥 **零打扰** — 无 Dock 图标、无菜单栏、无窗口按钮。一切都在右键菜单里；
   藏了之后从 Spotlight 再开一次 LyricBar 即可唤回。
 - 🪶 **原生小巧** — 纯 Swift + SwiftUI，零第三方依赖，无 Electron，约 2 MB。
@@ -117,7 +117,7 @@ make clean   # 清掉全部构建产物
 | 本地视频挂字幕 | 右键 → **显示 → 视频字幕** → **选择字幕文件…**（SRT/WebVTT，用 QuickTime Player 播放视频） |
 | 移动小组件 | 拖动（默认锁定，⌘-drag 或菜单解锁） |
 | 悬浮在最上层 | 悬停 → 📌 固定（再点回到桌面层） |
-| 开机自启 | 右键 → **Launch at Login**（隐形启动，Music 打开后才出现） |
+| 开机自启 | 默认注册隐藏登录项；右键 → **Launch at Login** 可关闭 |
 | Music 退出就隐身 | 右键 → **Hide when Music quits**（默认开启；Music 重开会自动回来） |
 | 隐藏 / 唤回 | 右键 → **Hide LyricBar**（或 `esc`）· Spotlight 再开一次 LyricBar |
 
@@ -134,6 +134,7 @@ open "lyricbar://expand"     # 展开歌词面板          lyricbar://collapse �
 open "lyricbar://toggle"     # 显示/隐藏小组件        lyricbar://show · lyricbar://hide
 open "lyricbar://favorite"   # ⭐ 收藏当前歌曲
 open "lyricbar://research"   # 歌词换一版（下一个 LRCLIB 候选）；lyricbar://research-reset 回到自动匹配
+open "lyricbar://retry"      # 重新加载当前歌词（网络恢复或放入本地 LRC 后）
 open "lyricbar://export"     # 当前歌词导出到本地库（<title> - <artist>.lrc）
 open "lyricbar://dump"       # 播放器状态写入 /tmp/lyricbar_state.json (JSON)
 open "lyricbar://snapshot"   # 小组件截图存到 /tmp/lyricbar_snapshot.png
@@ -170,7 +171,8 @@ tccutil reset AppleEvents app.lyricbar.macos
   完整状态往返，`com.apple.Music.playerInfo` 分布式通知让切歌即时生效。
   长期第三方 mini player 验证过的路子——无 MusicKit 授权流程、无私有 API。
 - **Lyrics** — 本地 LRC → 磁盘缓存 → AMLL TTML（逐字）→ LRCLIB 精确匹配 →
-  LRCLIB 模糊搜索，五级来源；只从纯文本歌词时按曲长均摊出估算时间轴，
+  LRCLIB 模糊搜索，五级来源；完整歌名没有结果时，会逐级去掉 Apple Music
+  末尾的版本 / 影视括号信息再查。只有纯文本歌词时按曲长均摊出估算时间轴，
   横幅和大歌词视图照常滚动。
 
 ```
@@ -203,8 +205,10 @@ Sources/LyricBar
 | Symptom | Fix |
 |---|---|
 | "Music isn't running" 卡片 | 点 **Open Music** — LyricBar 绝不会在背后拉起 Music |
+| 不想随 Music 自动显示/隐藏 | 右键关闭 **Launch at Login**；只关闭退出联动则关 **Hide when Music quits** |
 | 控制没反应 | 授予 Automation 权限（见上） |
-| 这首歌没歌词 | AMLL/LRCLIB 可能确实没有 — 大歌词视图会回退或提示；也可以放一份自己的 LRC |
+| Apple Music 显示“无可用歌词” | 不影响 LyricBar：它独立查询 AMLL/LRCLIB，不读取 Apple Music 的歌词状态 |
+| 这首歌没歌词或查询临时失败 | 大歌词视图点 **Retry**，或横幅右键 → **重新加载歌词**；也可以放一份自己的 LRC |
 | 歌词匹配错了（翻唱/现场版） | 横幅右键 → **换一版歌词**，不对再点；**恢复最佳匹配** 回到自动结果 |
 | 找到对的版本后永久生效 | 横幅右键 → **导出歌词到本地库** — 存进本地 LRC 库，之后永远优先用它 |
 | 歌词对不上拍 | 横幅右键 → 歌词提前/延后 0.5s |

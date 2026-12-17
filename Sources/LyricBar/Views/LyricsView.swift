@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import AppKit
 
 struct LyricsView: View {
 
@@ -41,9 +42,31 @@ struct LyricsContent: View {
             }
         case .unavailable:
             statusView {
-                Image(systemName: "quote.bubble")
-                    .font(.system(size: 30, weight: .light))
-                Text("No lyrics for this song")
+                if store.snapshot.hasTrack {
+                    Image(systemName: "quote.bubble")
+                        .font(.system(size: 30, weight: .light))
+                    Text("No lyrics found")
+                    Text("Apple Music’s lyrics status does not affect LyricBar.")
+                        .font(.system(size: 11, weight: .regular))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                    HStack(spacing: 8) {
+                        Button("Retry") {
+                            lyrics.retry(for: store.snapshot)
+                        }
+                        Button("LRC Folder") {
+                            NSWorkspace.shared.open(LocalLyrics.directory)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                } else {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 30, weight: .light))
+                    Text("Play something in Music")
+                        .multilineTextAlignment(.center)
+                }
             }
         case .plain(let lines):
             // Unsynced text rides the same even-spread estimate as the

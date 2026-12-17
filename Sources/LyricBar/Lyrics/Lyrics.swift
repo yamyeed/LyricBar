@@ -112,6 +112,13 @@ final class LyricsController: ObservableObject {
         reload(for: snapshot)
     }
 
+    /// Re-runs the current lookup without requiring a track change. Useful
+    /// after a transient network failure or after adding a local .lrc file.
+    func retry(for snapshot: MusicSnapshot) {
+        guard snapshot.hasTrack else { return }
+        reload(for: snapshot)
+    }
+
     // MARK: - Export
 
     /// True when the current state carries lyrics worth exporting.
@@ -306,10 +313,21 @@ enum LyricsService {
     }
 
     private static func searchRecords(_ request: LyricsRequest) async -> [LRCRecord] {
+        // Apple Music often appends soundtrack / version metadata to the
+        // track title. LRCLIB indexes the shorter title, so only after the
+        // exact query comes back empty, retry without trailing bracket groups.
+        for title in searchTitleVariants(for: request.title) {
+            let records = await searchRecords(trackName: title, artistName: request.artist)
+            if !records.isEmpty { return records }
+        }
+        return []
+    }
+
+    private static func searchRecords(trackName: String, artistName: String) async -> [LRCRecord] {
         var components = URLComponents(string: "https://lrclib.net/api/search")!
         components.queryItems = [
-            URLQueryItem(name: "track_name", value: request.title),
-            URLQueryItem(name: "artist_name", value: request.artist)
+            URLQueryItem(name: "track_name", value: trackName),
+            URLQueryItem(name: "artist_name", value: artistName)
         ]
         guard let url = components.url,
               let (data, response) = try? await perform(url),
@@ -317,6 +335,42 @@ enum LyricsService {
               let records = try? JSONDecoder().decode([LRCRecord].self, from: data)
         else { return [] }
         return records
+    }
+
+    /// Full title first, then progressively shorter fallbacks such as
+    /// "Song (Live) [Remaster]" → "Song (Live)" → "Song". Keeping this
+    /// ordered preserves exact matches while covering Apple Music suffixes.
+    static func searchTitleVariants(for title: String) -> [String] {
+        let full = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !full.isEmpty else { return [] }
+
+        let openingForClosing: [Character: Character] = [
+            ")": "(", "）": "（", "]": "[", "】": "【"
+        ]
+        var variants = [full]
+        var current = full
+
+        while let closing = current.last, let opening = openingForClosing[closing] {
+            var depth = 0
+            var groupStart: String.Index?
+            for index in current.indices.reversed() {
+                if current[index] == closing {
+                    depth += 1
+                } else if current[index] == opening {
+                    depth -= 1
+                    if depth == 0 {
+                        groupStart = index
+                        break
+                    }
+                }
+            }
+            guard let groupStart else { break }
+            let shortened = current[..<groupStart].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !shortened.isEmpty, shortened != current else { break }
+            variants.append(shortened)
+            current = shortened
+        }
+        return variants
     }
 
     /// Orders LRCLIB candidates the way the automatic match picks them:

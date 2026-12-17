@@ -55,6 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var dormant = false
     private var welcomeWindow: NSWindow?
     private var revealWork: DispatchWorkItem?
+    private var musicTerminationWork: DispatchWorkItem?
+    private var musicWasAvailable = false
+    private var restoreWidgetWithMusic = true
+    private var restoreBannerWithMusic = true
+    private var restoreExpandedWithMusic = false
     private var cancellables = Set<AnyCancellable>()
     private var snapWork: DispatchWorkItem?
     private var suppressSnap = false
@@ -98,19 +103,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // unless they opt out) — but never when macOS launches us at login.
         let defaults = UserDefaults.standard
 
-        // Migration: builds before 0.1.3 registered the login item on first
-        // run — undo that (launch is opt-in now, and hidden until Music
-        // starts).
+        // Migrate the legacy registration flag before applying the Music
+        // companion default below.
         if defaults.bool(forKey: "didSetupLoginItem") {
             try? SMAppService.mainApp.unregister()
             defaults.set(false, forKey: "didSetupLoginItem")
         }
+        configureMusicCompanionIfNeeded()
 
         // Login-item launches stay invisible until Music actually starts —
         // a reboot should never pop windows the user didn't ask for.
         dormant = launchedAtLogin && store.availability == .musicNotRunning
         if dormant {
-            panel.orderOut(nil)
+            hideForMusic()
         } else {
             let firstRun = defaults.object(forKey: "didShowWelcome") == nil
             if firstRun || (defaults.bool(forKey: "showWelcomeAtLaunch") && !launchedAtLogin) {
@@ -127,32 +132,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.$availability
             .receive(on: DispatchQueue.main)
             .sink { [weak self] availability in
-                guard let self, self.dormant, availability != .musicNotRunning else { return }
-                self.dormant = false
-                self.panel.orderFrontRegardless()
+                guard let self else { return }
+                if availability == .musicNotRunning {
+                    if self.musicWasAvailable { self.scheduleHideForMusic() }
+                    self.musicWasAvailable = false
+                } else {
+                    self.musicWasAvailable = true
+                    self.wakeForMusic()
+                }
             }
             .store(in: &cancellables)
         store.onMusicLaunched = { [weak self] in
-            guard let self, self.dormant else { return }
-            self.dormant = false
-            self.panel.orderFrontRegardless()
-            self.store.pollNow()
+            self?.wakeForMusic()
         }
-        // Follow the Music app's lifecycle: shortly after it quits, slip
-        // into the same dormant state a login launch uses — invisible until
-        // Music returns (the wake-up paths above), so reopening Music
-        // resurrects the widget instead of leaving a dead companion app.
+        // Follow the Music app's lifecycle as one companion: hide every
+        // LyricBar panel shortly after Music quits, then restore exactly the
+        // panels that were open when Music returns.
         store.onMusicTerminated = { [weak self] in
-            guard let self,
-                  UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true
-            else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                guard NSRunningApplication.runningApplications(withBundleIdentifier: MusicBridge.musicBundleID).isEmpty,
-                      !self.dormant
-                else { return }
-                self.dormant = true
-                self.panel.orderOut(nil)
-            }
+            self?.scheduleHideForMusic()
         }
 
         // Keep the window shadow in sync with the artwork-driven content.
@@ -170,10 +167,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// running brings the widget back — the recovery path now that there is
     /// no menu bar icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        musicTerminationWork?.cancel()
+        musicTerminationWork = nil
         dormant = false
         revealWidget()
         showWelcome()
         return false
+    }
+
+    /// Hide the whole companion UI without terminating the process. The
+    /// hidden login item is what lets Music bring everything back next time.
+    private func scheduleHideForMusic() {
+        guard UserDefaults.standard.object(forKey: "followMusicQuit") as? Bool ?? true,
+              !dormant,
+              musicTerminationWork == nil
+        else { return }
+
+        // Capture at the termination signal, not three seconds later when
+        // panels may already have changed during the grace period.
+        capturePanelsForMusic()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self,
+                  NSRunningApplication.runningApplications(withBundleIdentifier: MusicBridge.musicBundleID).isEmpty,
+                  !self.dormant
+            else { return }
+            self.hideForMusic(captureVisibility: false)
+        }
+        musicTerminationWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
+    }
+
+    private func capturePanelsForMusic() {
+        restoreWidgetWithMusic = panel.isVisible
+        restoreBannerWithMusic = bannerController.isVisible
+        restoreExpandedWithMusic = expandedController.isVisible
+    }
+
+    private func hideForMusic(captureVisibility: Bool = true) {
+        musicTerminationWork?.cancel()
+        musicTerminationWork = nil
+        if captureVisibility { capturePanelsForMusic() }
+        dormant = true
+        panel.orderOut(nil)
+        bannerController.hide()
+        expandedController.hide()
+        welcomeWindow?.close()
+    }
+
+    private func wakeForMusic() {
+        musicTerminationWork?.cancel()
+        musicTerminationWork = nil
+        guard dormant else { return }
+        dormant = false
+        if restoreWidgetWithMusic { panel.orderFrontRegardless() }
+        if restoreBannerWithMusic { bannerController.show() }
+        if restoreExpandedWithMusic { expandedController.show() }
+        store.pollNow()
     }
 
     /// True when launchd (the login item), rather than the user, started us.
@@ -299,6 +348,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             store.lyrics.nextVariant(for: store.snapshot)
         case "research-reset":
             store.lyrics.resetVariant(for: store.snapshot)
+        case "retry":
+            store.lyrics.retry(for: store.snapshot)
         case "export":
             store.lyrics.exportCurrentLyrics(for: store.snapshot)
         case "lock":
@@ -475,6 +526,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         SMAppService.mainApp.status == .enabled
     }
 
+    /// First run after the companion-lifecycle feature opts into a hidden
+    /// login item. The existing menu toggle can still disable it permanently.
+    private func configureMusicCompanionIfNeeded() {
+        let key = "musicCompanionConfigured"
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: key) == nil else { return }
+        do {
+            if SMAppService.mainApp.status != .enabled {
+                try SMAppService.mainApp.register()
+            }
+            guard SMAppService.mainApp.status == .enabled else { return }
+            defaults.set(true, forKey: key)
+        } catch {
+            NSLog("LyricBar: automatic Music companion setup failed: \(error)")
+        }
+    }
+
     func toggleLaunchAtLogin() {
         do {
             if SMAppService.mainApp.status == .enabled {
@@ -582,9 +650,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "hasArtwork": store.artwork != nil,
             "lyrics": lyricsDescription,
             "widgetVisible": panel.isVisible,
+            "musicDormant": dormant,
             "lyricsMode": store.showLyrics,
             "widgetSize": currentWidgetSize.rawValue,
             "bannerVisible": bannerController.isVisible,
+            "expandedVisible": expandedController.isVisible,
+            "restoreWidgetWithMusic": restoreWidgetWithMusic,
+            "restoreBannerWithMusic": restoreBannerWithMusic,
+            "restoreExpandedWithMusic": restoreExpandedWithMusic,
             "bannerLocked": bannerSettings.locked,
             "lyricOffset": store.lyrics.offset,
             "launchesAtLogin": launchesAtLogin,

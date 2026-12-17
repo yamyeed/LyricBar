@@ -334,6 +334,11 @@ struct BannerView: View {
                 if isSubtitleMode { subtitles.resetOffset() } else { lyrics.resetOffset() }
             }
             Divider()
+            if !isSubtitleMode {
+                Button("重新加载歌词") {
+                    lyrics.retry(for: store.snapshot)
+                }
+            }
             Button(variantMenuTitle) {
                 lyrics.nextVariant(for: store.snapshot)
             }
