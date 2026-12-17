@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **全库歌词预取** — 横幅菜单新增「预取全库歌词」：枚举 Music 资料库，
+  按 2.5s/曲节流逐首查询并写入磁盘缓存；已缓存的自动跳过（中断/重启
+  续传），之后的播放直接命中本地缓存。预取只覆盖志愿库已收录的曲目，
+  两库都没有的歌仍走 CONTRIBUTING-LYRICS 流程。
+
 ## 0.1.8 — 2026-12-17
 
 - **Lookup robustness audit hardening** — cache gate checks duration for

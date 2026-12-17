@@ -40,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     let store = PlayerStore()
     let bannerSettings = BannerSettings()
+    /// 全库歌词预取（横幅菜单手动触发，节流扫库写缓存）。
+    let prewarmController = PrewarmController()
     /// Lazy: @MainActor init can't run in the nonisolated property-initializer
     /// context; first access is always on the main thread.
     private(set) lazy var subtitleController = SubtitleController()

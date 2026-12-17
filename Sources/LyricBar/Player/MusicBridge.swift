@@ -140,6 +140,66 @@ final class MusicBridge {
         return snap
     }
 
+    // MARK: Library enumeration (lyrics pre-warm)
+
+    struct LibraryTrack {
+        let persistentID: String
+        let title: String
+        let artist: String
+        let duration: Double
+    }
+
+    /// 批量属性查询：4 个 Apple Event 拿回全库清单（逐曲访问会是
+    /// 数千个事件，慢到不可用）。
+    private static let libraryTracksSource = """
+    tell application "Music"
+        set ids to persistent ID of every track of library playlist 1
+        set names to name of every track of library playlist 1
+        set artists to artist of every track of library playlist 1
+        set durs to duration of every track of library playlist 1
+        return {ids, names, artists, durs}
+    end tell
+    """
+
+    func libraryTracks(_ completion: @escaping (Result<[LibraryTrack], Error>) -> Void) {
+        guard isMusicRunning else {
+            completion(.failure(BridgeError.musicNotRunning))
+            return
+        }
+        queue.async { [weak self] in
+            guard let self else { return }
+            do {
+                let reply = try self.execute(cached: "libraryTracks", source: Self.libraryTracksSource)
+                let tracks = Self.parseLibraryTracks(reply)
+                DispatchQueue.main.async { completion(.success(tracks)) }
+            } catch {
+                DispatchQueue.main.async { completion(.failure(error)) }
+            }
+        }
+    }
+
+    private static func parseLibraryTracks(_ d: NSAppleEventDescriptor) -> [LibraryTrack] {
+        guard d.numberOfItems >= 4 else { return [] }
+        let ids = d.atIndex(1)
+        let names = d.atIndex(2)
+        let artists = d.atIndex(3)
+        let durs = d.atIndex(4)
+        let count = min(min(ids?.numberOfItems ?? 0, names?.numberOfItems ?? 0),
+                        min(artists?.numberOfItems ?? 0, durs?.numberOfItems ?? 0))
+        guard count > 0 else { return [] }
+
+        var tracks: [LibraryTrack] = []
+        tracks.reserveCapacity(count)
+        for i in 1...count {
+            guard let id = ids?.atIndex(i)?.stringValue,
+                  let title = names?.atIndex(i)?.stringValue else { continue }
+            let artist = artists?.atIndex(i)?.stringValue ?? ""
+            let duration = durs?.atIndex(i)?.doubleValue ?? 0
+            tracks.append(LibraryTrack(persistentID: id, title: title, artist: artist, duration: duration))
+        }
+        return tracks
+    }
+
     // MARK: Artwork
 
     private static let artworkSource = """

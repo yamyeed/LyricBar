@@ -384,6 +384,17 @@ struct BannerView: View {
             }
             Divider()
             Button("打开歌词文件夹") { controller.openLyricsFolder() }
+            if let prewarm = AppDelegate.shared?.prewarmController {
+                if prewarm.isRunning {
+                    Button("停止预取全库歌词") { prewarm.stop() }
+                    if let p = prewarm.progress {
+                        Button("预取中 \(p.done)/\(p.total)（命中 \(p.fetched)·无词 \(p.missed)）：\(p.current)") {}
+                            .disabled(true)
+                    }
+                } else {
+                    Button("预取全库歌词（节流后台跑）") { prewarm.start() }
+                }
+            }
             Button(AppDelegate.shared?.expandedController.isVisible == true ? "收起歌词面板" : "展开歌词面板") {
                 AppDelegate.shared?.expandedController.toggle()
             }
