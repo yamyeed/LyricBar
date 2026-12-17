@@ -253,16 +253,19 @@ enum LyricsService {
                 return interpret(record)
             }
 
-            // 3. LRCLIB exact match
-            if let record = await getExact(request) {
-                DiskCache.write(record, key: request.cacheKey)
-                return interpret(record)
+            // 3+4. LRCLIB — the exact-metadata match and every query pool
+            // MERGE into one candidate list, ranked and demoted together.
+            // Returning tier-by-tier let a plain exact-metadata record
+            // shadow a synced match found only by the wider search.
+            var pool = await searchAllCandidates(request)
+            if let exact = await getExact(request) {
+                pool.insert(exact, at: 0)
             }
-
-            // 4. LRCLIB fuzzy search fallback
-            if let record = await search(request) {
-                DiskCache.write(record, key: request.cacheKey)
-                return interpret(record)
+            let ranked = rankCandidates(dedupeRecords(pool), duration: request.duration)
+            if let best = ranked.first {
+                let picked = demoteMismatchedEdit(best, duration: request.duration)
+                DiskCache.write(picked, key: request.cacheKey)
+                return interpret(picked)
             }
 
             return .unavailable
@@ -316,11 +319,6 @@ enum LyricsService {
               let record = try? JSONDecoder().decode(LRCRecord.self, from: data)
         else { return nil }
         return record
-    }
-
-    private static func search(_ request: LyricsRequest) async -> LRCRecord? {
-        let ranked = rankCandidates(await searchAllCandidates(request), duration: request.duration)
-        return ranked.first.map { demoteMismatchedEdit($0, duration: request.duration) }
     }
 
     /// Runs every query in the variant matrix and MERGES the pools before
