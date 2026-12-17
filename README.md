@@ -218,6 +218,7 @@ Sources/LyricBar
 | 找到对的版本后永久生效 | 横幅右键 → **导出歌词到本地库** — 存进本地 LRC 库，之后永远优先用它 |
 | 歌词对不上拍 | 横幅右键 → 歌词提前/延后 0.5s |
 | 高亮跟唱的节奏完全不对 | 该曲只有纯文本歌词（面板标题下会标注「时间轴为估算」）；自备一份同步 LRC 放进本地歌词夹即可精准 |
+| 某首歌没歌词（Apple 有但 LyricBar 没有） | 该曲未被志愿歌词库收录——补充流程见 [docs/CONTRIBUTING-LYRICS.md](docs/CONTRIBUTING-LYRICS.md)，补一次全社区受益 |
 | 翻译不出现 | 该行已是系统语言或纯符号（♪ / ——）；缺语言包先在系统设置里下载，再重开 LyricBar |
 | "LyricBar can't be opened" 首次启动 | 右键 → **打开**，或用安装一节的 `xattr` 命令 |
 | 小组件不见了 | 从 Spotlight / 启动台再开一次 **LyricBar** — 它会立刻回来 |
