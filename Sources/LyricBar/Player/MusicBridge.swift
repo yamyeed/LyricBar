@@ -80,16 +80,16 @@ final class MusicBridge {
             if rawPos is not missing value then set pos to rawPos
         end try
         try
-            set t to current track
+            set tprops to properties of current track
             set fav to false
             try
-                set fav to favorited of t
+                set fav to favorited of tprops
             on error
                 try
-                    set fav to loved of t
+                    set fav to loved of tprops
                 end try
             end try
-            return {ps, (name of t) as text, (artist of t) as text, (album of t) as text, (duration of t) as real, pos as real, (persistent ID of t) as text, sh, rp, vol as integer, fav}
+            return {ps, (name of tprops) as text, (artist of tprops) as text, (album of tprops) as text, (duration of tprops) as real, pos as real, (persistent ID of tprops) as text, sh, rp, vol as integer, fav}
         on error
             return {ps, "", "", "", 0.0, pos as real, "", sh, rp, vol as integer, false}
         end try

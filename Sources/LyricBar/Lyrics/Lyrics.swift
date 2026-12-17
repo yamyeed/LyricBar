@@ -455,15 +455,24 @@ enum LyricsService {
         return abs((cached.duration ?? request.duration) - request.duration) <= 20
     }
 
-    /// True when the request that produced the current lyrics carries a
-    /// stale duration for this very track (mixed AppleScript row during a
-    /// track switch): duration proximity and demotion would poison the
-    /// match for the whole song, so the lookup must re-run.
-    static func needsDurationRevalidation(loadedRequest: LyricsRequest?, snapshot: MusicSnapshot) -> Bool {
+    /// True when the request that produced the current lyrics no longer
+    /// describes this snapshot: a mixed AppleScript row can freeze the
+    /// previous track's duration into the lookup, and Music itself may
+    /// correct metadata after the first poll. Duration drives proximity
+    /// ranking and demotion; title/artist/album feed the search — any
+    /// drift means the match was built on different inputs and must
+    /// re-run.
+    static func needsRequestRefresh(loadedRequest: LyricsRequest?, snapshot: MusicSnapshot) -> Bool {
         guard let loadedRequest else { return false }
         guard loadedRequest.cacheKey == snapshot.persistentID else { return false }
         guard snapshot.duration > 0 else { return false }
-        return abs(loadedRequest.duration - snapshot.duration) > 1.5
+        if abs(loadedRequest.duration - snapshot.duration) > 1.5 { return true }
+        func trimmed(_ value: String) -> String {
+            value.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return trimmed(loadedRequest.title) != trimmed(snapshot.title)
+            || trimmed(loadedRequest.artist) != trimmed(snapshot.artist)
+            || trimmed(loadedRequest.album) != trimmed(snapshot.album)
     }
 
     private static func perform(_ url: URL) async throws -> (Data, HTTPURLResponse) {

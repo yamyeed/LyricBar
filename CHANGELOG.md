@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Consistency hardening at the source** — the player snapshot now takes
+  `properties of current track` in a single Apple Event (per-property
+  queries re-resolved the lazy track reference and could return a mixed
+  name/duration row across a track switch); the widget panel is optional
+  end to end instead of an IUO (URL events racing the launch could
+  force-unwrap nil); and `lyricbar://dump` now reports the app version
+  plus the live lyric-request context, so stale binaries and poisoned
+  lookups are visible at a glance.
 - **Stale-duration self-heal** — during a track switch AppleScript's lazy
   `current track` reference can return a mixed row (new title, previous
   track's duration); the lookup then froze that duration for the whole

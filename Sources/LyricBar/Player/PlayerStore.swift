@@ -204,7 +204,7 @@ final class PlayerStore: ObservableObject {
             // closed, so always fetch on track change (LRCLIB hits are cached).
             lyrics.trackDidChange(for: snap, loadNow: true)
         } else if snap.hasTrack,
-                  LyricsService.needsDurationRevalidation(loadedRequest: lyrics.loadedRequest, snapshot: snap) {
+                  LyricsService.needsRequestRefresh(loadedRequest: lyrics.loadedRequest, snapshot: snap) {
             // Music kept reporting the previous track's duration into this
             // track's lookup (lazy `current track` reference across the
             // switch). Now that a real duration arrived, re-run the lookup.

@@ -224,21 +224,28 @@ final class LyricBarTests: XCTestCase {
         XCTAssertFalse(LyricsService.cachedRecordMatches(nameless, request: request))
     }
 
-    func testDurationRevalidationDetectsMixedRow() {
+    func testRequestRefreshDetectsMixedRowAndMetadataDrift() {
         let request = LyricsRequest(title: "达尔文", artist: "林俊杰", album: "", duration: 302.147, cacheKey: "pid-darwin")
         var snapshot = MusicSnapshot(title: "达尔文", artist: "林俊杰", persistentID: "pid-darwin")
 
         snapshot.duration = 246
-        XCTAssertTrue(LyricsService.needsDurationRevalidation(loadedRequest: request, snapshot: snapshot))
+        XCTAssertTrue(LyricsService.needsRequestRefresh(loadedRequest: request, snapshot: snapshot))
         snapshot.duration = 302.147
-        XCTAssertFalse(LyricsService.needsDurationRevalidation(loadedRequest: request, snapshot: snapshot),
+        XCTAssertFalse(LyricsService.needsRequestRefresh(loadedRequest: request, snapshot: snapshot),
                        "equal duration (already retried) must not loop")
-        XCTAssertFalse(LyricsService.needsDurationRevalidation(loadedRequest: nil, snapshot: snapshot))
+        XCTAssertFalse(LyricsService.needsRequestRefresh(loadedRequest: nil, snapshot: snapshot))
 
         snapshot.duration = 246
         snapshot.persistentID = "pid-other"
-        XCTAssertFalse(LyricsService.needsDurationRevalidation(loadedRequest: request, snapshot: snapshot),
+        XCTAssertFalse(LyricsService.needsRequestRefresh(loadedRequest: request, snapshot: snapshot),
                        "a different track is handled by trackDidChange, not revalidation")
+
+        // Music correcting metadata after the first (mixed) poll also
+        // invalidates the frozen request.
+        var corrected = MusicSnapshot(title: "达尔文 (Live)", artist: "林俊杰", persistentID: "pid-darwin")
+        corrected.duration = 302.147
+        corrected.album = "JJ的咖啡调调, Vol. 2 - EP"
+        XCTAssertTrue(LyricsService.needsRequestRefresh(loadedRequest: request, snapshot: corrected))
     }
 
     // MARK: - Banner translation helpers

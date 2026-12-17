@@ -48,7 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private(set) lazy var bannerController = BannerController(store: store, settings: bannerSettings, subtitles: subtitleController)
     private(set) lazy var expandedController = ExpandedPanelController(store: store, settings: bannerSettings)
 
-    private var panel: LyricBarPanel!
+    /// Optional on purpose: external entry points (URL events, distributed
+    /// notifications) can fire before `setUpPanel` — an IUO here crashed on
+    /// exactly that race.
+    private var panel: LyricBarPanel?
     /// True while waiting for Music to start (a login-item launch, or after
     /// Music quit with "hide when Music quits" enabled). Invisible until
     /// Music returns.
@@ -209,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func capturePanelsForMusic() {
-        restoreWidgetWithMusic = panel.isVisible
+        restoreWidgetWithMusic = panel?.isVisible ?? false
         restoreBannerWithMusic = bannerController.isVisible
         restoreExpandedWithMusic = expandedController.isVisible
     }
@@ -219,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         musicTerminationWork = nil
         if captureVisibility { capturePanelsForMusic() }
         dormant = true
-        panel.orderOut(nil)
+        panel?.orderOut(nil)
         bannerController.hide()
         expandedController.hide()
         welcomeWindow?.close()
@@ -230,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         musicTerminationWork = nil
         guard dormant else { return }
         dormant = false
-        if restoreWidgetWithMusic { panel.orderFrontRegardless() }
+        if restoreWidgetWithMusic { panel?.orderFrontRegardless() }
         if restoreBannerWithMusic { bannerController.show() }
         if restoreExpandedWithMusic { expandedController.show() }
         store.pollNow()
@@ -336,10 +339,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             toggleWidget()
         case "lyrics":
             store.showLyrics = true
-            if !panel.isVisible { showWidget() }
+            if panel?.isVisible != true { showWidget() }
         case "player":
             store.showLyrics = false
-            if !panel.isVisible { showWidget() }
+            if panel?.isVisible != true { showWidget() }
         case "banner":
             bannerController.toggle()
         case "banner-show":
@@ -398,12 +401,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func setUpPanel() {
         let size = currentWidgetSize.dimensions
-        panel = LyricBarPanel(
+        let panel = LyricBarPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
+        // Published before configuration so applyPlacement and the move
+        // observer below see it; the local keeps the setup nil-safe.
+        self.panel = panel
         panel.store = store
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -440,7 +446,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func toggleWidget() {
-        if panel.isVisible {
+        if panel?.isVisible == true {
             hideWidget()
         } else {
             showWidget()
@@ -448,12 +454,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func showWidget() {
-        panel.orderFrontRegardless()
+        panel?.orderFrontRegardless()
         store.pollNow()
     }
 
     func hideWidget() {
-        panel.orderOut(nil)
+        panel?.orderOut(nil)
     }
 
     /// Desktop-widget placement: above macOS's own desktop widgets (+3;
@@ -472,7 +478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Default home: bottom-left region of the desktop.
     private func placeDefault() {
-        guard let screen = panel.screen ?? NSScreen.main else { return }
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
         panel.setFrameOrigin(NSPoint(x: visible.minX + 24, y: visible.minY + 24))
     }
@@ -489,6 +495,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func applyWidgetSize(_ size: WidgetSize, animate: Bool) {
+        guard let panel else { return }
         let dims = size.dimensions
         var frame = panel.frame
         let topY = frame.maxY
@@ -500,7 +507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: - Native grid snapping
 
     private func snappedToGrid(_ frame: NSRect) -> NSRect {
-        guard let screen = panel.screen ?? NSScreen.main else { return frame }
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return frame }
         let originX = screen.frame.minX + gridOrigin.x
         let fromTop = screen.frame.maxY - frame.maxY
 
@@ -528,6 +535,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func snapNow() {
+        guard let panel else { return }
         let target = snappedToGrid(panel.frame)
         guard target != panel.frame else { return }
         setFrameQuietly(target, animate: true)
@@ -535,7 +543,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func setFrameQuietly(_ frame: NSRect, animate: Bool) {
         suppressSnap = true
-        panel.setFrame(frame, display: true, animate: animate)
+        panel?.setFrame(frame, display: true, animate: animate)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             self?.suppressSnap = false
         }
@@ -587,6 +595,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// lyricbar://move?gx=8&gy=581&w=360&h=360   (global CGWindow-style frame)
     private func moveWidget(_ url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let panel,
               let screen = panel.screen ?? NSScreen.main
         else { return }
 
@@ -662,6 +671,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "title": s.title,
             "artist": s.artist,
             "album": s.album,
+            "appVersion": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
+            "lyricRequest": store.lyrics.loadedRequest.map { "\($0.title) · \(Int($0.duration))s · variant \($0.cacheKey == s.persistentID ? store.lyrics.variant : -1)" } ?? "none",
             "duration": s.duration,
             "position": store.displayPosition,
             "shuffle": s.shuffle,
@@ -695,7 +706,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// (retina scale, transparent rounded corners). No screen-recording
     /// permission needed — the app draws itself.
     private func snapshotWidget() {
-        guard let view = panel.contentView,
+        guard let panel,
+              let view = panel.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
         else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
