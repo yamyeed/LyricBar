@@ -388,14 +388,16 @@ enum LyricsService {
     }
 
     /// The title in the other Chinese script (Simplified ↔ Traditional),
-    /// when the transform actually changes something.
+    /// when the transform actually changes something. ICU's
+    /// "Traditional-Simplified" transliterator with `reverse` covers both
+    /// directions.
     static func scriptVariants(of title: String) -> [String] {
         var variants = [title]
-        if let simplified = title.applyingTransform(StringTransform.traditionalSimplified, reverse: false),
+        if let simplified = title.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false),
            simplified != title, !variants.contains(simplified) {
             variants.append(simplified)
         }
-        if let traditional = title.applyingTransform(StringTransform.traditionalSimplified, reverse: true),
+        if let traditional = title.applyingTransform(StringTransform("Traditional-Simplified"), reverse: true),
            traditional != title, !variants.contains(traditional) {
             variants.append(traditional)
         }
