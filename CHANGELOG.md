@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Estimated-timeline honesty** — when a track only has plain-text lyrics
+  (LRCLIB has no synced source; wrong-duration versions are demoted on
+  purpose), the expanded panel header now says 未找到同步歌词 · 时间轴为估算
+  instead of silently scrolling an estimate that can't match the singer.
 - **`lyricbar://top`** — scriptable toggle for 悬浮在最上层, and the state
   dump now reports `keepOnTop`. The desktop layer intentionally hides
   behind app windows and full-screen Spaces (like Apple's own desktop

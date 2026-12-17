@@ -50,10 +50,20 @@ struct ExpandedLyricsView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(store.snapshot.artist)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(1)
+                if case .plain = store.lyrics.state {
+                    // No synced source exists for this track — the scroll
+                    // position is an even-spread estimate, so say so
+                    // instead of silently missing the singer.
+                    Text("未找到同步歌词 · 时间轴为估算")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .lineLimit(1)
+                } else {
+                    Text(store.snapshot.artist)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
             }
             Spacer()
             Button {
