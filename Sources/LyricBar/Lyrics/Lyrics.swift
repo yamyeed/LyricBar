@@ -278,12 +278,10 @@ enum LyricsService {
             let ranked = rankCandidates(dedupeRecords(pool), duration: request.duration)
             if let best = ranked.first {
                 Self.debugLog("search picked=\(best.trackName ?? "?") dur=\(best.duration ?? -1) synced=\(best.syncedLyrics?.isEmpty == false) pool=\(pool.count) reqDur=\(request.duration)")
-                var picked = demoteMismatchedEdit(best, duration: request.duration)
-                if picked.syncedLyrics?.isEmpty != false {
-                    // 降级/纯文本记录按请求时长归一：否则缓存门禁会把
-                    // 这类"当时最优"条目当过期反复重查（抖动循环）。
-                    picked.duration = request.duration
-                }
+                let picked = demoteMismatchedEdit(best, duration: request.duration)
+                // 注意：不归一 duration。归一会让宽松层捞到的同题异曲
+                // （如 紙星星 278s vs 郁可唯 220s）以"看似有效"的时长
+                // 粘在缓存里；保留真实时长让门禁拒收、下次播放重查。
                 DiskCache.write(picked, key: request.cacheKey)
                 return interpret(picked)
             }
@@ -357,15 +355,36 @@ enum LyricsService {
         // performer for covers — so after the title×artist-script matrix
         // fails, retry title-only and let duration ranking decide.
         var collected: [LRCRecord] = []
+        let widenDeadline = Date().addingTimeInterval(12)
         for query in searchQueryVariants(for: request) {
+            if !collected.isEmpty, Date() > widenDeadline { break }
             let records = await searchRecords(trackName: query.title, artistName: query.artist)
             guard !records.isEmpty else { continue }
-            collected.append(contentsOf: records)
+            // 同名异曲高发（紙星星 278s vs 郁可唯 220s，且 LRCLIB 的歌手
+            // 模糊匹配会把它配给错误的歌手层）——所有搜索池统一过
+            // 可信度门槛：时长接近或歌手重叠。getExact 不经过此层
+            //（服务端按专辑+时长精确匹配，自带保障）。
+            collected.append(contentsOf: records.filter {
+                relaxedRecordRelevant($0, request: request)
+            })
             // An almost exact-duration synced match cannot be beaten by a
             // wider net — stop widening as soon as one shows up.
             if hasTightSyncedMatch(collected, duration: request.duration) { break }
         }
         return dedupeRecords(collected)
+    }
+
+    /// 跨歌手宽松层的可信度门槛：时长接近（max(10s, 10%)）或歌手名
+    /// 简繁折叠后重叠。同名异曲（时长差 58s 且歌手不同）必须拒收，
+    /// 否则错歌的文本会以"唯一记录"身份直接胜出。
+    static func relaxedRecordRelevant(_ record: LRCRecord, request: LyricsRequest) -> Bool {
+        if let duration = record.duration, request.duration > 0,
+           abs(duration - request.duration) <= max(10, request.duration * 0.1) {
+            return true
+        }
+        guard let artist = record.artistName?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !artist.isEmpty else { return false }
+        return nameCompatible(artist, request.artist)
     }
 
     /// True when the pool contains synced lyrics whose duration is within
@@ -517,15 +536,23 @@ enum LyricsService {
     /// demotion: the search may now find a true match, so it must not
     /// block. Records without a name fall back to the duration tolerance
     /// AMLL uses.
+    /// 两个名字在简繁折叠后互相包含（完全匹配的宽容版）。
+    static func nameCompatible(_ lhs: String, _ rhs: String) -> Bool {
+        func normalized(_ value: String) -> String {
+            (value.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? value)
+                .lowercased()
+        }
+        let a = normalized(lhs.trimmingCharacters(in: .whitespacesAndNewlines))
+        let b = normalized(rhs.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !a.isEmpty, !b.isEmpty else { return false }
+        return a.contains(b) || b.contains(a)
+    }
+
     static func cachedRecordMatches(_ cached: LRCRecord, request: LyricsRequest) -> Bool {
         if let name = cached.trackName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            func normalized(_ value: String) -> String {
-                (value.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? value)
-                    .lowercased()
-            }
-            let recordName = normalized(name)
-            let requestedTitle = normalized(request.title)
-            guard recordName.contains(requestedTitle) || requestedTitle.contains(recordName) else { return false }
+            let recordName = name
+            let requestedTitle = request.title
+            guard nameCompatible(recordName, requestedTitle) else { return false }
             // Sync-grade entries are trusted only within their own
             // acceptance tolerance — a cached synced record whose duration
             // no longer matches the track would otherwise stick forever

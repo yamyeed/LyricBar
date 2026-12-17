@@ -294,6 +294,31 @@ final class LyricBarTests: XCTestCase {
         )
     }
 
+    func testRelaxedRecordRelevanceGate() {
+        // 同名异曲：紙星星 278s vs 郁可唯 220s（时长差 58s、歌手不同）
+        // —— 必须拒收，否则错歌文本以"唯一记录"身份胜出。
+        let request = LyricsRequest(
+            title: "纸星星 (电视剧《枭起青壤》情感插曲)", artist: "郁可唯",
+            album: "纸星星 - Single", duration: 220.08, cacheKey: "pid-star"
+        )
+        let wrongSong = LyricsService.LRCRecord(
+            trackName: "紙星星", artistName: "其他歌手", duration: 278,
+            instrumental: false, plainLyrics: "錯的詞", syncedLyrics: "[00:01]錯的詞", ttmlLyrics: nil
+        )
+        XCTAssertFalse(LyricsService.relaxedRecordRelevant(wrongSong, request: request))
+
+        // 同曲另一版本：时长接近 → 收
+        var nearVersion = wrongSong
+        nearVersion.duration = 216
+        XCTAssertTrue(LyricsService.relaxedRecordRelevant(nearVersion, request: request))
+
+        // 时长不近但歌手重叠（简繁折叠）→ 收
+        var artistOverlap = wrongSong
+        artistOverlap.duration = 278
+        artistOverlap.artistName = "郁可唯 & 合唱者"
+        XCTAssertTrue(LyricsService.relaxedRecordRelevant(artistOverlap, request: request))
+    }
+
     func testMergedPoolHelpers() {
         let liveRecord = LyricsService.LRCRecord(
             trackName: "刻不容缓 (Live)", artistName: "李克勤／容祖儿", duration: 245.65,
