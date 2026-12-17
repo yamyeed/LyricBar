@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 — 2026-12-17
+
+- **Lookup robustness audit hardening** — cache gate checks duration for
+  synced entries too (a stale synced record could stick forever); cache
+  hits pass through the demotion rule; translation cancellation no longer
+  marks a language pair permanently unavailable; the duration/metadata
+  self-heal is bounded to 3 attempts per pid; search-pool widening stops
+  after a 12s budget; dedupe keys include the content class; lookup
+  tracing logs compact state summaries and rotates at 512 KB.
 
 - **Merged search pools** — queries ran "first non-empty pool wins", so an
   artist-locked Simplified pool whose only synced record was a different

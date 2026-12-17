@@ -550,8 +550,8 @@ enum LyricsService {
         }
     }
 
-    /// Temporary pipeline tracing — remove once the lookup regressions are
-    /// closed. Capped at 512 KB so long sessions cannot grow it unbounded.
+    /// Lightweight pipeline tracing for diagnosing lookup issues. Bounded
+    /// at 512 KB (/tmp/lyricbar_lookup.log); safe to keep enabled.
     static func debugLog(_ line: String) {
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         let url = URL(fileURLWithPath: "/tmp/lyricbar_lookup.log")
