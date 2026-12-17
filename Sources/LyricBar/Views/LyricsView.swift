@@ -328,6 +328,13 @@ struct SyncedLyricsView: View {
             do {
                 translations[text] = try await session.translate(text).targetText
             } catch {
+                if Task.isCancelled || error is CancellationError {
+                    // 配置被替换/开关关闭导致的取消不是失败——新会话会
+                    // 正常接管，不要把语言对记成永久不可用。
+                    break
+                }
+                break
+            } catch {
                 // Missing language pack or unsupported pair — remember it so
                 // the panel stops re-arming the same doomed session.
                 unavailablePairs.insert(LyricTranslator.pairKey(source: source, target: translationTarget))

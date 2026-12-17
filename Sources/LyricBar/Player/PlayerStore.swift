@@ -82,6 +82,9 @@ final class PlayerStore: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var polling = false
     private var volumeWork: DispatchWorkItem?
+    /// 时长/元数据抖动的自愈上限：同一 pid 最多重试 3 次，防止数据源
+    /// 不稳时每秒一次的重查风暴。
+    private var revalidationGuard: (pid: String, count: Int) = ("", 0)
     /// While set, polled `favorited` values are ignored — Apple Music's cloud
     /// state lags a few seconds behind a local change.
     private var favoriteHoldUntil = Date.distantPast
@@ -204,10 +207,15 @@ final class PlayerStore: ObservableObject {
             // closed, so always fetch on track change (LRCLIB hits are cached).
             lyrics.trackDidChange(for: snap, loadNow: true)
         } else if snap.hasTrack,
-                  LyricsService.needsRequestRefresh(loadedRequest: lyrics.loadedRequest, snapshot: snap) {
+                  LyricsService.needsRequestRefresh(loadedRequest: lyrics.loadedRequest, snapshot: snap),
+                  !(revalidationGuard.pid == snap.persistentID && revalidationGuard.count >= 3) {
             // Music kept reporting the previous track's duration into this
             // track's lookup (lazy `current track` reference across the
             // switch). Now that a real duration arrived, re-run the lookup.
+            if revalidationGuard.pid != snap.persistentID {
+                revalidationGuard = (snap.persistentID, 0)
+            }
+            revalidationGuard.count += 1
             lyrics.retry(for: snap)
         }
 

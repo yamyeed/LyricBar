@@ -96,7 +96,7 @@ final class LyricsController: ObservableObject {
 
         currentTask = Task { [weak self] in
             let result = await LyricsService.fetch(request, variant: wantedVariant)
-            LyricsService.debugLog("task done result=\(result) expected=\(expectedID)")
+            LyricsService.debugLog("task done result=\(LyricsService.describe(result)) expected=\(expectedID)")
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
                 guard let self, self.loadedForID == expectedID else {
@@ -245,7 +245,10 @@ enum LyricsService {
             if let cached = DiskCache.read(key: request.cacheKey),
                cachedRecordMatches(cached, request: request) {
                 Self.debugLog("cache hit synced=\(cached.syncedLyrics?.isEmpty == false) dur=\(cached.duration ?? -1)")
-                return interpret(cached)
+                // Cache hits go through the same demotion rule as fresh
+                // results — a gate-passing record can still sit right at
+                // the tolerance edge.
+                return interpret(demoteMismatchedEdit(cached, duration: request.duration))
             }
             Self.debugLog("cache miss/bypass")
 
@@ -275,7 +278,12 @@ enum LyricsService {
             let ranked = rankCandidates(dedupeRecords(pool), duration: request.duration)
             if let best = ranked.first {
                 Self.debugLog("search picked=\(best.trackName ?? "?") dur=\(best.duration ?? -1) synced=\(best.syncedLyrics?.isEmpty == false) pool=\(pool.count) reqDur=\(request.duration)")
-                let picked = demoteMismatchedEdit(best, duration: request.duration)
+                var picked = demoteMismatchedEdit(best, duration: request.duration)
+                if picked.syncedLyrics?.isEmpty != false {
+                    // 降级/纯文本记录按请求时长归一：否则缓存门禁会把
+                    // 这类"当时最优"条目当过期反复重查（抖动循环）。
+                    picked.duration = request.duration
+                }
                 DiskCache.write(picked, key: request.cacheKey)
                 return interpret(picked)
             }
@@ -374,7 +382,8 @@ enum LyricsService {
     static func dedupeRecords(_ records: [LRCRecord]) -> [LRCRecord] {
         var seen = Set<String>()
         return records.filter { record in
-            seen.insert("\(record.trackName ?? "")|\(record.artistName ?? "")|\(record.duration ?? 0)").inserted
+            let kind = record.ttmlLyrics?.isEmpty == false ? "T" : (record.syncedLyrics?.isEmpty == false ? "S" : "P")
+            return seen.insert("\(record.trackName ?? "")|\(record.artistName ?? "")|\(record.duration ?? 0)|\(kind)").inserted
         }
     }
 
@@ -517,17 +526,38 @@ enum LyricsService {
             let recordName = normalized(name)
             let requestedTitle = normalized(request.title)
             guard recordName.contains(requestedTitle) || requestedTitle.contains(recordName) else { return false }
-            if cached.syncedLyrics?.isEmpty == false { return true }
+            // Sync-grade entries are trusted only within their own
+            // acceptance tolerance — a cached synced record whose duration
+            // no longer matches the track would otherwise stick forever
+            // and defeat the revalidation self-heal.
+            let durationGap = abs((cached.duration ?? request.duration) - request.duration)
+            if cached.ttmlLyrics?.isEmpty == false { return durationGap <= 20 }
+            if cached.syncedLyrics?.isEmpty == false { return durationGap <= 4 }
             return abs((cached.duration ?? request.duration) - request.duration) <= 4
         }
         return abs((cached.duration ?? request.duration) - request.duration) <= 20
     }
 
+    /// Compact description for tracing (never the full line arrays).
+    static func describe(_ state: LyricsController.State) -> String {
+        switch state {
+        case .idle: return "idle"
+        case .loading: return "loading"
+        case .synced(let lines): return "synced(\(lines.count))"
+        case .plain(let lines): return "plain(\(lines.count))"
+        case .instrumental: return "instrumental"
+        case .unavailable: return "unavailable"
+        }
+    }
+
     /// Temporary pipeline tracing — remove once the lookup regressions are
-    /// closed.
+    /// closed. Capped at 512 KB so long sessions cannot grow it unbounded.
     static func debugLog(_ line: String) {
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         let url = URL(fileURLWithPath: "/tmp/lyricbar_lookup.log")
+        if let existing = try? Data(contentsOf: url), existing.count > 512 * 1024 {
+            try? Data("[\(stamp)] log rotated (512 KB cap)\n".utf8).write(to: url)
+        }
         let stamped = "[\(stamp)] \(line)\n"
         if let handle = try? FileHandle(forWritingTo: url) {
             defer { try? handle.close() }

@@ -239,6 +239,15 @@ struct BannerView: View {
                 let response = try await session.translate(text)
                 translations[text] = response.targetText
             } catch {
+                if Task.isCancelled || error is CancellationError {
+                    // 配置被替换/开关关闭导致的取消不是失败——新会话会
+                    // 正常接管，不要把语言对记成永久不可用。
+                    break
+                }
+                // 配置被替换/翻译开关关闭导致的取消不是失败——新会话
+                // 会正常接管，不要把语言对记成永久不可用。
+                break
+            } catch {
                 // Missing language pack or unsupported pair — stop retrying
                 // and remember the pair so later lines don't re-arm the
                 // same doomed session.

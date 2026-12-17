@@ -210,10 +210,25 @@ final class LyricBarTests: XCTestCase {
         let studioRequest = LyricsRequest(title: "一千个世纪", artist: "五月天", album: "为爱而生", duration: 302, cacheKey: "pid-a")
         XCTAssertFalse(LyricsService.cachedRecordMatches(poisoned, request: studioRequest))
 
-        // The same demoted record but cached WITH sync is a real match.
+        // The same demoted record cached WITH sync is trusted only within
+        // the demotion tolerance — a synced record whose duration no longer
+        // matches the track would stick forever and defeat self-heal.
         var syncedLive = poisoned
         syncedLive.syncedLyrics = "[00:01]词"
-        XCTAssertTrue(LyricsService.cachedRecordMatches(syncedLive, request: studioRequest))
+        XCTAssertFalse(LyricsService.cachedRecordMatches(syncedLive, request: studioRequest))
+        var tightSynced = poisoned
+        tightSynced.duration = 301
+        tightSynced.syncedLyrics = "[00:01]词"
+        XCTAssertTrue(LyricsService.cachedRecordMatches(tightSynced, request: studioRequest))
+
+        // TTML-bearing entries follow the AMLL tolerance (≤20s).
+        var ttmlFar = poisoned
+        ttmlFar.ttmlLyrics = "<tt/>"
+        XCTAssertFalse(LyricsService.cachedRecordMatches(ttmlFar, request: studioRequest))
+        var ttmlNear = poisoned
+        ttmlNear.ttmlLyrics = "<tt/>"
+        ttmlNear.duration = 295
+        XCTAssertTrue(LyricsService.cachedRecordMatches(ttmlNear, request: studioRequest))
 
         // Traditional-script records stay cache-hits for Simplified titles.
         let traditional = LyricsService.LRCRecord(
