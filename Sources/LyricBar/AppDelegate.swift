@@ -339,6 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !panel.isVisible { showWidget() }
         case "player":
             store.showLyrics = false
+            if !panel.isVisible { showWidget() }
         case "banner":
             bannerController.toggle()
         case "banner-show":
@@ -374,6 +375,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // desktop layer hides behind app windows and full-screen
             // Spaces, so scripts must be able to pull it above everything.
             store.keepOnTop.toggle()
+        case "quit":
+            NSApp.terminate(nil)
         case "size":
             if let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name.lowercased() == "value" })?.value,

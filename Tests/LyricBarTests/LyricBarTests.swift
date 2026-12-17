@@ -194,6 +194,53 @@ final class LyricBarTests: XCTestCase {
         XCTAssertEqual(LyricsService.searchTitleCandidates(for: "Fortnight"), ["Fortnight"])
     }
 
+    func testCachedRecordGateRejectsPoisonedEntries() {
+        let request = LyricsRequest(title: "达尔文", artist: "林俊杰", album: "JJ的咖啡调调", duration: 246, cacheKey: "pid-darwin")
+
+        // Mixed-row poison: the previous track's record under this pid.
+        let poisoned = LyricsService.LRCRecord(
+            trackName: "一千个世纪 (Live)", artistName: "五月天", duration: 172,
+            instrumental: false, plainLyrics: "词", syncedLyrics: nil, ttmlLyrics: nil
+        )
+        XCTAssertFalse(LyricsService.cachedRecordMatches(poisoned, request: request))
+
+        // Legit: same song, different version (live), even with a big
+        // duration gap — the name still matches after script folding.
+        let studioRequest = LyricsRequest(title: "一千个世纪", artist: "五月天", album: "为爱而生", duration: 302, cacheKey: "pid-a")
+        XCTAssertTrue(LyricsService.cachedRecordMatches(poisoned, request: studioRequest))
+
+        // Traditional-script records stay cache-hits for Simplified titles.
+        let traditional = LyricsService.LRCRecord(
+            trackName: "達爾文", artistName: "林俊傑", duration: 246,
+            instrumental: false, plainLyrics: "词", syncedLyrics: "[00:01]词", ttmlLyrics: nil
+        )
+        XCTAssertTrue(LyricsService.cachedRecordMatches(traditional, request: request))
+
+        // Nameless entries fall back to the AMLL duration tolerance.
+        var nameless = traditional
+        nameless.trackName = nil
+        XCTAssertTrue(LyricsService.cachedRecordMatches(nameless, request: request))
+        nameless.duration = 400
+        XCTAssertFalse(LyricsService.cachedRecordMatches(nameless, request: request))
+    }
+
+    func testDurationRevalidationDetectsMixedRow() {
+        let request = LyricsRequest(title: "达尔文", artist: "林俊杰", album: "", duration: 302.147, cacheKey: "pid-darwin")
+        var snapshot = MusicSnapshot(title: "达尔文", artist: "林俊杰", persistentID: "pid-darwin")
+
+        snapshot.duration = 246
+        XCTAssertTrue(LyricsService.needsDurationRevalidation(loadedRequest: request, snapshot: snapshot))
+        snapshot.duration = 302.147
+        XCTAssertFalse(LyricsService.needsDurationRevalidation(loadedRequest: request, snapshot: snapshot),
+                       "equal duration (already retried) must not loop")
+        XCTAssertFalse(LyricsService.needsDurationRevalidation(loadedRequest: nil, snapshot: snapshot))
+
+        snapshot.duration = 246
+        snapshot.persistentID = "pid-other"
+        XCTAssertFalse(LyricsService.needsDurationRevalidation(loadedRequest: request, snapshot: snapshot),
+                       "a different track is handled by trackDidChange, not revalidation")
+    }
+
     // MARK: - Banner translation helpers
 
     func testTranslatableLineFilter() {

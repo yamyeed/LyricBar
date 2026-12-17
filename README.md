@@ -137,6 +137,7 @@ open "lyricbar://favorite"   # ⭐ 收藏当前歌曲
 open "lyricbar://research"   # 歌词换一版（下一个 LRCLIB 候选）；lyricbar://research-reset 回到自动匹配
 open "lyricbar://retry"      # 重新加载当前歌词（网络恢复或放入本地 LRC 后）
 open "lyricbar://top"        # 小组件悬浮在最上层（再执行回到桌面层）
+open "lyricbar://quit"       # 退出 LyricBar
 open "lyricbar://export"     # 当前歌词导出到本地库（<title> - <artist>.lrc）
 open "lyricbar://dump"       # 播放器状态写入 /tmp/lyricbar_state.json (JSON)
 open "lyricbar://snapshot"   # 小组件截图存到 /tmp/lyricbar_snapshot.png

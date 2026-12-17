@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Stale-duration self-heal** — during a track switch AppleScript's lazy
+  `current track` reference can return a mixed row (new title, previous
+  track's duration); the lookup then froze that duration for the whole
+  song, poisoning duration-proximity ranking and demotion (observed:
+  一千个世纪的 302.147 persisted minutes into 达尔文). The store now
+  re-runs the lookup when a real duration arrives, and the disk cache
+  stops trusting entries whose own metadata no longer describes the track
+  (poisoned entries used to block even manual retry).
+- **`lyricbar://quit`** — scriptable exit; `lyricbar://player` now also
+  reveals the widget, mirroring `lyricbar://lyrics`.
 - **Simplified ↔ Traditional title search** — LRCLIB indexes many Chinese
   entries only under Traditional characters, so Simplified titles from
   Apple Music (达尔文) came back empty and the banner faded away on songs

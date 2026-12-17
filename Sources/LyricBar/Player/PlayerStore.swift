@@ -203,6 +203,12 @@ final class PlayerStore: ObservableObject {
             // The banner needs lyrics even when the widget's lyrics view is
             // closed, so always fetch on track change (LRCLIB hits are cached).
             lyrics.trackDidChange(for: snap, loadNow: true)
+        } else if snap.hasTrack,
+                  LyricsService.needsDurationRevalidation(loadedRequest: lyrics.loadedRequest, snapshot: snap) {
+            // Music kept reporting the previous track's duration into this
+            // track's lookup (lazy `current track` reference across the
+            // switch). Now that a real duration arrived, re-run the lookup.
+            lyrics.retry(for: snap)
         }
 
         persistNowPlaying()

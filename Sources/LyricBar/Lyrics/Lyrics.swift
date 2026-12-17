@@ -52,6 +52,11 @@ final class LyricsController: ObservableObject {
     }
 
     private var loadedForID: String?
+    /// The request the current lyrics were loaded with. Rebuilt on every
+    /// load; `PlayerStore` compares its duration against live snapshots to
+    /// catch a mixed AppleScript row that froze the previous track's
+    /// duration into the lookup.
+    private(set) var loadedRequest: LyricsRequest?
     private var currentTask: Task<Void, Never>?
 
     func trackDidChange(for snapshot: MusicSnapshot, loadNow: Bool) {
@@ -83,6 +88,7 @@ final class LyricsController: ObservableObject {
             duration: snapshot.duration,
             cacheKey: snapshot.persistentID
         )
+        loadedRequest = request
         let expectedID = snapshot.persistentID
         let wantedVariant = variant
 
@@ -223,7 +229,12 @@ enum LyricsService {
             }
 
             // 1. Disk cache
-            if let cached = DiskCache.read(key: request.cacheKey) {
+            // Only when the entry still describes this track: a mixed
+            // AppleScript row during a track switch can write the previous
+            // track's record under this pid, and trusting it would block
+            // every later self-heal (even retry).
+            if let cached = DiskCache.read(key: request.cacheKey),
+               cachedRecordMatches(cached, request: request) {
                 return interpret(cached)
             }
 
@@ -425,6 +436,34 @@ enum LyricsService {
             demoted.syncedLyrics = nil
         }
         return demoted
+    }
+
+    /// A cached record is trustworthy when its own metadata still
+    /// describes the requested track. Name decides (compared in both
+    /// scripts); records without a name fall back to the duration
+    /// tolerance AMLL uses.
+    static func cachedRecordMatches(_ cached: LRCRecord, request: LyricsRequest) -> Bool {
+        if let name = cached.trackName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            func normalized(_ value: String) -> String {
+                (value.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? value)
+                    .lowercased()
+            }
+            let recordName = normalized(name)
+            let requestedTitle = normalized(request.title)
+            return recordName.contains(requestedTitle) || requestedTitle.contains(recordName)
+        }
+        return abs((cached.duration ?? request.duration) - request.duration) <= 20
+    }
+
+    /// True when the request that produced the current lyrics carries a
+    /// stale duration for this very track (mixed AppleScript row during a
+    /// track switch): duration proximity and demotion would poison the
+    /// match for the whole song, so the lookup must re-run.
+    static func needsDurationRevalidation(loadedRequest: LyricsRequest?, snapshot: MusicSnapshot) -> Bool {
+        guard let loadedRequest else { return false }
+        guard loadedRequest.cacheKey == snapshot.persistentID else { return false }
+        guard snapshot.duration > 0 else { return false }
+        return abs(loadedRequest.duration - snapshot.duration) > 1.5
     }
 
     private static func perform(_ url: URL) async throws -> (Data, HTTPURLResponse) {
